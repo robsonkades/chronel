@@ -1,0 +1,62 @@
+# Start DemoApplication with its default profile and run each request separately.
+@base = http://127.0.0.1:8080
+
+### enqueue | Deliver invoice 1001 to the local mailbox
+POST {{base}}/invoices/1001/send
+
+> {%
+    client.global.set("deliveryId", response.body.id);
+%}
+
+### Repeat until deliveredAt is populated
+GET {{base}}/deliveries/{{deliveryId}}
+
+### schedule | Request a second delivery of invoice 1001 in 30 seconds. Returns the key as text.
+POST {{base}}/jobs
+
+### recurring | Read the latest statement for customer 456 (first run after eight seconds)
+GET {{base}}/jobs/customers/456/statement
+
+### pauseresume | Pause only this customer
+POST {{base}}/jobs/customers/456/pause
+
+### Resume this customer
+POST {{base}}/jobs/customers/456/resume
+
+### cron | Find unpaid balances on invoices 1002 and 1004
+GET {{base}}/reconciliation
+
+### Record a local payment for the remaining BRL 50.00
+POST {{base}}/invoices/1002/settle
+
+### Run again after one second. Only 1004 should remain.
+GET {{base}}/reconciliation
+
+### After the next statement, customer 456 owes zero
+GET {{base}}/jobs/customers/456/statement
+
+### fixedrate | List the quarters published every ten seconds in the pools profile
+GET {{base}}/exports
+
+### schedulers | Download January through March 2025
+GET {{base}}/exports/1.csv
+Accept: text/csv
+
+### schedule | Check available seats
+GET {{base}}/seats
+
+### Hold A1 for 30 seconds. Leave it unconfirmed to see it return to the list.
+POST {{base}}/seats/A1/hold
+
+### Hold A2 and confirm it within 30 seconds
+POST {{base}}/seats/A2/hold
+
+> {%
+    client.global.set("holdId", response.body.id);
+%}
+
+### Confirm A2
+POST {{base}}/holds/{{holdId}}/confirm
+
+### After 30 seconds A1 and A3 are available. Restart the demo to reset.
+GET {{base}}/seats

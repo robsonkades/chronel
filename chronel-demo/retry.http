@@ -1,0 +1,14 @@
+# Start with --spring.profiles.active=retry and run each request separately.
+@base = http://127.0.0.1:8080
+
+### Wait for attempts = 3 and issuedAt = null (about seven seconds)
+GET {{base}}/receipts/1002
+
+### Complete the missing payment in the local ledger
+POST {{base}}/invoices/1002/settle
+
+### Resume the exhausted task with its original TaskKey
+POST {{base}}/receipts/1002/resume
+
+### The fourth attempt sets issuedAt
+GET {{base}}/receipts/1002

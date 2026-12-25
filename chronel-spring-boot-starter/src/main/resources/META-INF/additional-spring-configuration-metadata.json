@@ -1,0 +1,22 @@
+{
+  "properties": [
+    {
+      "name": "chronel.payload.max-chars",
+      "type": "java.lang.Integer",
+      "description": "Maximum serialized task JSON length in UTF-16 code units. Set the same positive limit on producers and workers.",
+      "defaultValue": 1048576
+    },
+    {
+      "name": "chronel.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enable scheduler auto-configuration.",
+      "defaultValue": true
+    },
+    {
+      "name": "chronel.worker-enabled",
+      "type": "java.lang.Boolean",
+      "description": "Start a worker in this application instance.",
+      "defaultValue": true
+    }
+  ]
+}

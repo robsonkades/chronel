@@ -1,0 +1,11 @@
+target/
+/.chronel-local/
+.idea/
+*.iml
+*.mv.db
+*.trace.db
+*.log
+.vscode/
+benchmarks/
+CONTINUAR.md
+security-review.md
