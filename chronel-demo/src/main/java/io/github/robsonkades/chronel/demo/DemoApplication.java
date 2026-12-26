@@ -3,10 +3,14 @@ package io.github.robsonkades.chronel.demo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-/** Starts the in-memory scheduling demo. The default profile uses two Spring scheduler pools. */
+/**
+ * Starts the in-memory scheduling demo. The default profile uses two Spring scheduler pools.
+ */
 @SpringBootApplication
 public class DemoApplication {
-    /** Creates the root Spring configuration for component scanning. */
+    /**
+     * Creates the root Spring configuration for component scanning.
+     */
     public DemoApplication() {
     }
 

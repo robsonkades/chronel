@@ -11,15 +11,17 @@ import org.springframework.stereotype.Component;
 import io.github.robsonkades.chronel.demo.examples.support.JobLog;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduled;
 
-/** Compares invoice amounts with recorded payments on each cron tick. */
+/**
+ * Compares invoice amounts with recorded payments on each cron tick.
+ */
 @Component
 class InvoiceReconciliation {
     /**
      * Describes an invoice whose payment differs from the billed amount.
      *
-     * @param number invoice number
-     * @param amount amount billed in BRL
-     * @param paid payments recorded in BRL
+     * @param number      invoice number
+     * @param amount      amount billed in BRL
+     * @param paid        payments recorded in BRL
      * @param outstanding billed amount minus recorded payments
      */
     record Difference(long number, BigDecimal amount, BigDecimal paid, BigDecimal outstanding) {
@@ -28,7 +30,7 @@ class InvoiceReconciliation {
     /**
      * Captures the result of one scan so readers see a consistent list and timestamp.
      *
-     * @param checkedAt time the scan completed
+     * @param checkedAt   time the scan completed
      * @param differences unmatched invoices in invoice number order
      */
     record Report(Instant checkedAt, List<Difference> differences) {

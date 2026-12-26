@@ -29,8 +29,7 @@ class TaskRegistryTest {
     @Test
     void primitiveInputMustUseItsBoxedClass() {
         final var invoices = new ArrayList<Integer>();
-        assertThatThrownBy(() -> new Task.OneTime<>("invoice", int.class, invoices::add))
-                .isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("reference type");
+        assertThatThrownBy(() -> new Task.OneTime<>("invoice", int.class, invoices::add)).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("reference type");
 
         final var invoice = new Task.OneTime<>("invoice", Integer.class, invoices::add);
         beans.registerSingleton("invoice", invoice);

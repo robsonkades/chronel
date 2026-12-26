@@ -19,7 +19,9 @@ import io.github.robsonkades.chronel.scheduler.ChronelTask;
 import io.github.robsonkades.chronel.scheduler.Schedule;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
-/** Schedules one independent recurrence per customer and keeps the most recent statement in memory. */
+/**
+ * Schedules one independent recurrence per customer and keeps the most recent statement in memory.
+ */
 @Service
 public class CustomerStatements implements ApplicationRunner {
     /**
@@ -33,8 +35,8 @@ public class CustomerStatements implements ApplicationRunner {
     /**
      * Captures the result of one scheduled balance calculation.
      *
-     * @param customerId owner of the invoices
-     * @param outstanding total billed minus total paid, in BRL
+     * @param customerId   owner of the invoices
+     * @param outstanding  total billed minus total paid, in BRL
      * @param calculatedAt time the calculation finished
      */
     record Statement(long customerId, BigDecimal outstanding, Instant calculatedAt) {
@@ -49,7 +51,7 @@ public class CustomerStatements implements ApplicationRunner {
      * Connects recurring submissions to the sample ledger.
      *
      * @param scheduler Chronel submission API
-     * @param database source of invoices and payments
+     * @param database  source of invoices and payments
      */
     CustomerStatements(final ChronelScheduler scheduler, final JdbcClient database) {
         this.scheduler = scheduler;
@@ -74,7 +76,7 @@ public class CustomerStatements implements ApplicationRunner {
      * Retains the generated key so controls address this recurrence only.
      *
      * @param customerId customer passed on every run
-     * @param rule timing rule stored with the payload
+     * @param rule       timing rule stored with the payload
      * @return the customer and its task key
      */
     private Map.Entry<Long, TaskKey> schedule(final long customerId, final Schedule rule) {
@@ -89,8 +91,7 @@ public class CustomerStatements implements ApplicationRunner {
     @ChronelTask(value = "customer-invoice", scheduler = "${demo.invoice.scheduler:}")
     public void calculate(final CustomerInvoice invoice) {
         final var customer = invoice.customerId();
-        final var balance = database.sql("select sum(amount - paid) from demo_invoice where customer_id = ?")
-                .param(customer).query(BigDecimal.class).single();
+        final var balance = database.sql("select sum(amount - paid) from demo_invoice where customer_id = ?").param(customer).query(BigDecimal.class).single();
         latest.put(customer, new Statement(customer, balance, Instant.now()));
         JobLog.info("Recurring invoice for customer " + customer);
     }

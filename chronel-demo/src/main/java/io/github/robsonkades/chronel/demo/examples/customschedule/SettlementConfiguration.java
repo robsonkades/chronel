@@ -14,11 +14,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.robsonkades.chronel.demo.examples.support.JobLog;
 import io.github.robsonkades.chronel.scheduler.Task;
 
-/** Registers the custom calendar as a recurring task in the {@code custom} profile. */
+/**
+ * Registers the custom calendar as a recurring task in the {@code custom} profile.
+ */
 @Configuration(proxyBeanMethods = false)
 @Profile("custom")
 class SettlementConfiguration {
-    /** Provides the recurring task for the custom calendar profile. */
+    /**
+     * Provides the recurring task for the custom calendar profile.
+     */
     SettlementConfiguration() {
     }
 
@@ -34,9 +38,11 @@ class SettlementConfiguration {
         final var rule = new SettlementSchedule(zone, Set.of(LocalDate.of(2027, 1, 1)));
         final var now = Instant.now();
         JobLog.info("Next settlement " + rule.next(now, now).atZone(zone));
-        return new Task.Recurring("settlement", rule, () -> {
+        return new Task.Recurring(
+                "settlement", rule, () -> {
             final var total = database.sql("select sum(paid) from demo_invoice").query(BigDecimal.class).single();
             JobLog.info("Settlement total BRL " + total);
-        });
+        }
+        );
     }
 }

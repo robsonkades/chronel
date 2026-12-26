@@ -38,7 +38,7 @@ public class InvoiceDelivery implements ApplicationRunner {
      * Uses the same transaction for the queue and mailbox writes.
      *
      * @param scheduler Chronel submission API
-     * @param database client for the local mailbox
+     * @param database  client for the local mailbox
      */
     InvoiceDelivery(final ChronelScheduler scheduler, final JdbcClient database) {
         this.scheduler = scheduler;
@@ -59,7 +59,7 @@ public class InvoiceDelivery implements ApplicationRunner {
     /**
      * Makes the invoice eligible for delivery when the transaction commits.
      *
-     * @param number invoice number
+     * @param number    invoice number
      * @param accessKey unique mailbox lookup key
      * @return the key assigned by Chronel
      * @throws ResponseStatusException with HTTP 404 if the invoice does not exist
@@ -74,7 +74,7 @@ public class InvoiceDelivery implements ApplicationRunner {
      * Defers delivery until the requested instant.
      *
      * @param number invoice number
-     * @param when earliest execution time
+     * @param when   earliest execution time
      * @return the key assigned by Chronel
      * @throws ResponseStatusException with HTTP 404 if the invoice does not exist
      */
@@ -88,9 +88,9 @@ public class InvoiceDelivery implements ApplicationRunner {
     /**
      * Links a new task to an existing invoice or rolls back the submission.
      *
-     * @param number invoice number
+     * @param number    invoice number
      * @param accessKey handler lookup key
-     * @param key queued instance
+     * @param key       queued instance
      * @return the same task key for the caller
      * @throws ResponseStatusException with HTTP 404 if the invoice does not exist
      */

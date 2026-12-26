@@ -160,8 +160,7 @@ class TaskStoreTest {
     void rejectsUnregisteredDefinitionWithRegisteredName() {
         final var other = new Task.OneTime<>(invoice.name(), Invoice.class, deliveries::add);
 
-        assertThatThrownBy(() -> scheduler.schedule(other, "order-42", new Invoice(42), DUE))
-                .isInstanceOf(UnregisteredTaskException.class);
+        assertThatThrownBy(() -> scheduler.schedule(other, "order-42", new Invoice(42), DUE)).isInstanceOf(UnregisteredTaskException.class);
         assertThat(count()).isZero();
     }
 

@@ -47,7 +47,9 @@ import org.jspecify.annotations.Nullable;
  */
 final class QuartzCronField extends CronField {
 
-    /** A bounded calendar search can exhaust its attempts without finding a match. */
+    /**
+     * A bounded calendar search can exhaust its attempts without finding a match.
+     */
     @FunctionalInterface
     private interface CronAdjuster {
         @Nullable Temporal adjustInto(final Temporal temporal);
@@ -144,8 +146,7 @@ final class QuartzCronField extends CronField {
             final var dayOfWeek = parseDayOfWeek(value.substring(0, hash));
             final var ordinal = Integer.parseInt(value, hash + 1, value.length(), 10);
             if (ordinal <= 0) {
-                throw new IllegalArgumentException("Ordinal '" + ordinal + "' in '" + value +
-                        "' must be positive number ");
+                throw new IllegalArgumentException("Ordinal '" + ordinal + "' in '" + value + "' must be positive number ");
             }
             return new QuartzCronField(Type.DAY_OF_WEEK, dayOfWeekInMonth(ordinal, dayOfWeek), value);
         }
@@ -362,8 +363,7 @@ final class QuartzCronField extends CronField {
 
     @Override
     public boolean equals(final @Nullable Object other) {
-        return (this == other || (other instanceof QuartzCronField that &&
-                type() == that.type() && this.value.equals(that.value)));
+        return (this == other || (other instanceof QuartzCronField that && type() == that.type() && this.value.equals(that.value)));
     }
 
     @Override

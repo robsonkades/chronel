@@ -13,7 +13,8 @@
   releases its key. There is no permanent deduplication receipt.
 - A single poller per instance reserves up to the available slots and the batch limit.
   Each acquisition gets a fresh token. The transaction commits before any handler starts.
-  Handlers use the [selected scheduler](scheduling.md#choose-a-spring-scheduler). Locked rows can be skipped, so concurrent execution
+  Handlers use the [selected scheduler](scheduling.md#choose-a-spring-scheduler). Locked rows can be skipped, so
+  concurrent execution
   has no strict FIFO guarantee. Server databases supply the time for lease decisions.
   Embedded H2 shares the JVM clock.
 - If half a heartbeat interval has elapsed since acquisition began, the
@@ -67,4 +68,5 @@ allow enough time for the longest job and its database commit before the
 platform forcibly terminates the process. A forced kill skips graceful shutdown.
 Remaining claims are subject to normal lease expiry and recovery.
 
-See [worker settings](configuration.md) and [completion batches](databases.md#postgresql-sql-server-and-mysql-completion-batches).
+See [worker settings](configuration.md)
+and [completion batches](databases.md#postgresql-sql-server-and-mysql-completion-batches).

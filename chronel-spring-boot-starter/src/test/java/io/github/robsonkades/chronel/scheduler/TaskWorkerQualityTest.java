@@ -21,16 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(
-        classes = {HostApplication.class, TaskWorkerQualityTest.Definitions.class},
-        properties = {
-                "spring.datasource.url=jdbc:h2:mem:chronel-quality-worker",
-                "chronel.worker-enabled=true",
-                "chronel.poll-interval=1m",
-                "chronel.workers=1",
-                "chronel.max-attempts=1"
-        }
-)
+@SpringBootTest(classes = {HostApplication.class, TaskWorkerQualityTest.Definitions.class}, properties = {"spring.datasource.url=jdbc:h2:mem:chronel-quality-worker", "chronel.worker-enabled=true", "chronel.poll-interval=1m", "chronel.workers=1", "chronel.max-attempts=1"})
 @DisplayName("Worker wake-up signals")
 class TaskWorkerQualityTest {
     @DisplayName("Wakes the worker on commit, completion, and resume before the next scheduled poll")

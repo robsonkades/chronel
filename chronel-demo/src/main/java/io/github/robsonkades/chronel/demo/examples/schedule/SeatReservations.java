@@ -11,14 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.ChronelTask;
 
-/** Creates a seat hold and its future expiration in the same transaction. */
+/**
+ * Creates a seat hold and its future expiration in the same transaction.
+ */
 @Service
 class SeatReservations {
     /**
      * Provides the information required to confirm a temporary reservation.
      *
-     * @param id unique hold ID, also used as the expiration task ID
-     * @param seat reserved seat
+     * @param id        unique hold ID, also used as the expiration task ID
+     * @param seat      reserved seat
      * @param expiresAt confirmation deadline
      */
     record Hold(UUID id, String seat, Instant expiresAt) {
@@ -38,7 +40,7 @@ class SeatReservations {
     /**
      * Uses a shared database transaction for the reservation and the pending task.
      *
-     * @param database client for seat updates
+     * @param database  client for seat updates
      * @param scheduler Chronel submission API
      */
     SeatReservations(final JdbcClient database, final ChronelScheduler scheduler) {

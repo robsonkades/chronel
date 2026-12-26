@@ -76,8 +76,7 @@ class PayloadPolicyTest {
     @Test
     void rejectsOversizedSubmission() {
         final var registry = registry(7);
-        assertThatThrownBy(() -> registry.encode(task, new Input(10)))
-                .isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("chronel.payload.max-chars");
+        assertThatThrownBy(() -> registry.encode(task, new Input(10))).isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("chronel.payload.max-chars");
     }
 
     @DisplayName("Rejects an oversized stored payload before invoking the handler")
@@ -86,8 +85,7 @@ class PayloadPolicyTest {
         final var registry = registry(7);
         final var claim = new Claim(key, UUID.randomUUID(), "{\"n\":10}");
 
-        assertThatThrownBy(() -> registry.execute(claim))
-                .isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("chronel.payload.max-chars");
+        assertThatThrownBy(() -> registry.execute(claim)).isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("chronel.payload.max-chars");
         assertThat(seen.get()).isNull();
     }
 
@@ -204,7 +202,8 @@ class PayloadPolicyTest {
         final var json = host.writeValueAsString(input);
         assertThat(json).contains(ClassTagged.class.getName());
         assertThatThrownBy(() -> registry.execute(new Claim(key, UUID.randomUUID(), json)))
-                .isInstanceOf(InvalidDefinitionException.class).hasMessageContaining("Class name type IDs");
+                .isInstanceOf(InvalidDefinitionException.class)
+                .hasMessageContaining("Class name type IDs");
         assertThat(delivered.get()).isNull();
     }
 

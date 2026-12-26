@@ -24,17 +24,7 @@ import io.github.robsonkades.chronel.scheduler.internal.persistence.TaskStore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(
-        classes = HostApplication.class,
-        properties = {
-                "spring.datasource.url=jdbc:h2:mem:chronel-quality-store",
-                "chronel.worker-enabled=false",
-                "chronel.workers=3",
-                "chronel.batch-size=2",
-                "chronel.max-attempts=2",
-                "chronel.retry-delay=1h"
-        }
-)
+@SpringBootTest(classes = HostApplication.class, properties = {"spring.datasource.url=jdbc:h2:mem:chronel-quality-store", "chronel.worker-enabled=false", "chronel.workers=3", "chronel.batch-size=2", "chronel.max-attempts=2", "chronel.retry-delay=1h"})
 @DisplayName("Queue recovery and concurrent updates")
 class TaskStoreQualityTest {
     @Autowired

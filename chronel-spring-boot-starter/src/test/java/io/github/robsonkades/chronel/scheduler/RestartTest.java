@@ -6,8 +6,8 @@ import java.time.ZoneId;
 import java.util.UUID;
 import javax.sql.DataSource;
 
-import example.HostApplication.Invoice;
 import example.HostApplication;
+import example.HostApplication.Invoice;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

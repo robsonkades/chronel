@@ -47,8 +47,7 @@ class CronExpressionTest {
         final var exact = normal + " ".repeat(4096 - normal.length());
         assertThat(CronExpression.isValidExpression(exact)).isTrue();
         assertThat(CronExpression.isValidExpression(exact + " ")).isFalse();
-        assertThatThrownBy(() -> CronExpression.parse(exact + " "))
-                .isInstanceOf(InvalidCronExpressionException.class).hasMessageNotContaining(normal);
+        assertThatThrownBy(() -> CronExpression.parse(exact + " ")).isInstanceOf(InvalidCronExpressionException.class).hasMessageNotContaining(normal);
     }
 
     @DisplayName("Limits list lengths in standard and Quartz fields")
@@ -69,8 +68,7 @@ class CronExpressionTest {
         final var seed = ZonedDateTime.of(2026, 9, 27, 0, 45, 0, 0, zone);
         final var cron = CronExpression.parse("0 0 2 * * *");
         assertThat(cron.next(seed)).isEqualTo(ZonedDateTime.of(2026, 9, 27, 2, 0, 0, 0, zone));
-        assertThat(CronExpression.parse("0 45 3 * * *").next(seed))
-                .isEqualTo(ZonedDateTime.of(2026, 9, 27, 3, 45, 0, 0, zone));
+        assertThat(CronExpression.parse("0 45 3 * * *").next(seed)).isEqualTo(ZonedDateTime.of(2026, 9, 27, 3, 45, 0, 0, zone));
     }
 
     @DisplayName("Skips missing hours and fires twice when an hour repeats")
@@ -78,17 +76,14 @@ class CronExpressionTest {
     void skipsTheMissingHourAndKeepsBothOccurrencesOfAnOverlappingHour() {
         final var zone = ZoneId.of("America/New_York");
         final var spring = ZonedDateTime.of(2026, 3, 8, 0, 40, 0, 0, zone);
-        assertThat(CronExpression.parse("0 30 2 * * *").next(spring))
-                .isEqualTo(ZonedDateTime.of(2026, 3, 9, 2, 30, 0, 0, zone));
+        assertThat(CronExpression.parse("0 30 2 * * *").next(spring)).isEqualTo(ZonedDateTime.of(2026, 3, 9, 2, 30, 0, 0, zone));
         final var fall = ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, zone);
-        assertThat(CronExpression.parse("0 30 1 * * *").next(fall.withEarlierOffsetAtOverlap()))
-                .isEqualTo(fall.withLaterOffsetAtOverlap());
+        assertThat(CronExpression.parse("0 30 1 * * *").next(fall.withEarlierOffsetAtOverlap())).isEqualTo(fall.withLaterOffsetAtOverlap());
     }
 
     @DisplayName("Preserves unambiguous local times across daylight saving transitions")
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"Australia/Lord_Howe", "Pacific/Chatham", "Europe/London",
-            "America/New_York", "America/Santiago", "Africa/Cairo"})
+    @ValueSource(strings = {"Australia/Lord_Howe", "Pacific/Chatham", "Europe/London", "America/New_York", "America/Santiago", "Africa/Cairo"})
     void dailySchedulesKeepUnambiguousLocalTimesAroundTransitions(final String zoneName) {
         final var zone = ZoneId.of(zoneName);
         final var rules = zone.getRules();
@@ -104,9 +99,9 @@ class CronExpressionTest {
                         local = local.plusDays(1);
                     }
                     // Only compare with the simple local-calendar rule when it has a unique answer.
-                    if (rules.getValidOffsets(seed.toLocalDateTime()).size() == 1
-                            && rules.getValidOffsets(local).size() == 1
-                            && rules.getValidOffsets(local.minusDays(1)).size() <= 1) {
+                    if (rules.getValidOffsets(seed.toLocalDateTime()).size() == 1 && rules.getValidOffsets(local).size() == 1 && rules
+                            .getValidOffsets(local.minusDays(1))
+                            .size() <= 1) {
                         checked++;
                         assertThat(cron.next(seed)).as("%s after %s", cron, seed).isEqualTo(local.atZone(zone));
                     }
@@ -137,11 +132,7 @@ class CronExpressionTest {
 
     @DisplayName("Selects the next 2 AM strictly after the starting time")
     @ParameterizedTest(name = "{0} → {1}")
-    @CsvSource({
-            "2026-08-13T01:00Z, 2026-08-13T02:00Z",
-            "2026-08-13T02:00Z, 2026-08-14T02:00Z",
-            "2026-08-13T03:00Z, 2026-08-14T02:00Z"
-    })
+    @CsvSource({"2026-08-13T01:00Z, 2026-08-13T02:00Z", "2026-08-13T02:00Z, 2026-08-14T02:00Z", "2026-08-13T03:00Z, 2026-08-14T02:00Z"})
     void dailyAtTwoIsStrictlyAfterTheSeed(final ZonedDateTime seed, final ZonedDateTime expected) {
         final var cron = CronExpression.parse("0 0 2 * * *");
         assertThat(cron.next(seed)).isEqualTo(expected);
@@ -170,18 +161,7 @@ class CronExpressionTest {
 
     @DisplayName("Finds the midnight that matches each monthly rule")
     @ParameterizedTest(name = "{0} starting at {1} → {2}")
-    @CsvSource({
-            "0 0 0 L * *,    2026-08-01, 2026-08-31",
-            "0 0 0 L * *,    2028-02-01, 2028-02-29",
-            "0 0 0 L-3 * *,  2026-08-01, 2026-08-28",
-            "0 0 0 1W * *,   2026-07-25, 2026-08-03",
-            "0 0 0 1W * *,   2026-10-25, 2026-11-02",
-            "0 0 0 LW * *,   2026-08-01, 2026-08-31",
-            "0 0 0 LW * *,   2026-05-01, 2026-05-29",
-            "0 0 0 LW * *,   2026-10-01, 2026-10-30",
-            "0 0 0 * * 5L,   2026-08-01, 2026-08-28",
-            "0 0 0 ? * 5#2,  2026-09-01, 2026-09-11"
-    })
+    @CsvSource({"0 0 0 L * *,    2026-08-01, 2026-08-31", "0 0 0 L * *,    2028-02-01, 2028-02-29", "0 0 0 L-3 * *,  2026-08-01, 2026-08-28", "0 0 0 1W * *,   2026-07-25, 2026-08-03", "0 0 0 1W * *,   2026-10-25, 2026-11-02", "0 0 0 LW * *,   2026-08-01, 2026-08-31", "0 0 0 LW * *,   2026-05-01, 2026-05-29", "0 0 0 LW * *,   2026-10-01, 2026-10-30", "0 0 0 * * 5L,   2026-08-01, 2026-08-28", "0 0 0 ? * 5#2,  2026-09-01, 2026-09-11"})
     void monthlyRulesSelectTheExpectedMidnight(final String expression, final LocalDate from, final LocalDate expected) {
         final var cron = CronExpression.parse(expression);
         assertThat(cron.next(from.atStartOfDay(ZoneOffset.UTC))).isEqualTo(expected.atStartOfDay(ZoneOffset.UTC));
@@ -212,9 +192,7 @@ class CronExpressionTest {
     @DisplayName("Rejects expressions with the wrong number of fields")
     @Test
     void rejectsWrongFieldCount() {
-        assertThatThrownBy(() -> CronExpression.parse("0 0"))
-                .isInstanceOf(InvalidCronExpressionException.class)
-                .hasMessageContaining("6 fields");
+        assertThatThrownBy(() -> CronExpression.parse("0 0")).isInstanceOf(InvalidCronExpressionException.class).hasMessageContaining("6 fields");
     }
 
     @DisplayName("Rejects invalid field values and increments")
@@ -275,18 +253,14 @@ class CronExpressionTest {
 
     @DisplayName("Always returns a time strictly after the starting time")
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"*/10 * * * * *", "0 0 2 * * *", "0 0 0 L * *", "0 0 0 L-3 * *",
-            "0 0 0 L-28 * *", "0 0 0 L-30 * *", "0 0 0 LW * *", "0 0 0 1W * *",
-            "0 0 0 * * 5L", "0 0 0 ? * 5#2", "0 0 0 29 2 *"})
+    @ValueSource(strings = {"*/10 * * * * *", "0 0 2 * * *", "0 0 0 L * *", "0 0 0 L-3 * *", "0 0 0 L-28 * *", "0 0 0 L-30 * *", "0 0 0 LW * *", "0 0 0 1W * *", "0 0 0 * * 5L", "0 0 0 ? * 5#2", "0 0 0 29 2 *"})
     void nextIsAlwaysStrictlyAfterTheSeed(final String expression) {
         final var cron = CronExpression.parse(expression);
         var seed = ZonedDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
 
         for (int i = 0; i < 200; i++) {
             final var next = cron.next(seed);
-            assertThat(next).as("iteration %d of '%s' from %s", i, expression, seed)
-                    .isNotNull()
-                    .isAfter(seed);
+            assertThat(next).as("iteration %d of '%s' from %s", i, expression, seed).isNotNull().isAfter(seed);
             seed = next;
         }
     }

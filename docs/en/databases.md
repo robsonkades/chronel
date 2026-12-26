@@ -68,11 +68,11 @@ the **same database session**. This also works for an existing queue.
 Set `chronel.acquisition=registry` in the application after installation.
 The Spring property alone does not initialize the database session.
 
-| Database | Run before the installer |
-| --- | --- |
-| H2 or MySQL | `SET @chronel_acquisition = 'registry';` |
-| PostgreSQL | `SET chronel.acquisition = 'registry';` |
-| SQL Server | `EXEC sys.sp_set_session_context N'chronel.acquisition', N'registry';` |
+| Database    | Run before the installer                                               |
+|-------------|------------------------------------------------------------------------|
+| H2 or MySQL | `SET @chronel_acquisition = 'registry';`                               |
+| PostgreSQL  | `SET chronel.acquisition = 'registry';`                                |
+| SQL Server  | `EXEC sys.sp_set_session_context N'chronel.acquisition', N'registry';` |
 
 Keep the task name collation identical in both tables. The existing PostgreSQL
 setting `postgresql-join` remains valid and uses the same table. SQL Server uses
@@ -88,7 +88,8 @@ obsolete registry only after all its workers have stopped.
 ## SQL Server queues with frequent recurrence
 
 For a fresh SQL Server database with a dense set of short recurring jobs,
-use the [striped base installer](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver-striped.sql)
+use
+the [striped base installer](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver-striped.sql)
 which creates the queue, registry and sequence together.
 Enable `chronel.acquisition=sqlserver-striped` and `chronel.batch-completions=true`.
 The installer keeps the same task identity and adds a computed column for a

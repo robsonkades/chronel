@@ -2,7 +2,8 @@
 
 [Repository](../../README.md) · [Português (Brasil)](../pt-BR/README.md)
 
-Chronel schedules one-time and recurring tasks for Spring Boot. Each customer can have a separate schedule and payload. Workers coordinate through the shared JDBC table `chronel_task`.
+Chronel schedules one-time and recurring tasks for Spring Boot. Each customer can have a separate schedule and payload.
+Workers coordinate through the shared JDBC table `chronel_task`.
 
 This guide covers `0.1.0-SNAPSHOT`, built with Java 25 and Spring Boot 4.2.1.
 
@@ -26,7 +27,8 @@ This guide covers `0.1.0-SNAPSHOT`, built with Java 25 and Spring Boot 4.2.1.
 - [Diagnose a task that did not run](troubleshooting.md) using the stored key, row state and metrics.
 - [Scale across instances](scalability.md) and separate producers from workers.
 - [Tune performance](performance-tuning.md) for low volume, high throughput, CPU, I/O and frequent recurrences.
-- [Compare throughput and latency](benchmarks.md) on SQL Server, MySQL and PostgreSQL and learn how to test your workload.
+- [Compare throughput and latency](benchmarks.md) on SQL Server, MySQL and PostgreSQL and learn how to test your
+  workload.
 
 ## Reference and behavior
 

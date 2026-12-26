@@ -13,12 +13,16 @@ import io.github.robsonkades.chronel.demo.examples.support.JobLog;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.Task;
 
-/** Demonstrates priority as a tie-breaker for two shipments due at the same instant. */
+/**
+ * Demonstrates priority as a tie-breaker for two shipments due at the same instant.
+ */
 @Configuration(proxyBeanMethods = false)
 @Profile("priority")
 @RegisterReflectionForBinding(ShipmentPriority.Shipment.class)
 class ShipmentPriority {
-    /** Groups the shipment handler and its startup submissions. */
+    /**
+     * Groups the shipment handler and its startup submissions.
+     */
     ShipmentPriority() {
     }
 
@@ -43,8 +47,8 @@ class ShipmentPriority {
     /**
      * Commits the two submissions together so the single worker can compare both priorities.
      *
-     * @param scheduler Chronel submission API
-     * @param dispatch registered shipment definition
+     * @param scheduler    Chronel submission API
+     * @param dispatch     registered shipment definition
      * @param transactions transaction boundary for both queue inserts
      * @return a startup runner that submits standard first and express with higher priority
      */

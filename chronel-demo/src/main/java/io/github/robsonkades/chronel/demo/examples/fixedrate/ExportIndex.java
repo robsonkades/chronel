@@ -10,7 +10,9 @@ import io.github.robsonkades.chronel.demo.examples.schedulers.QuarterlyExports;
 import io.github.robsonkades.chronel.demo.examples.support.JobLog;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduled;
 
-/** Publishes an immutable list of available quarterly exports every ten seconds. */
+/**
+ * Publishes an immutable list of available quarterly exports every ten seconds.
+ */
 @RestController
 @Profile({"pools", "single"})
 class ExportIndex {
@@ -26,7 +28,9 @@ class ExportIndex {
         this.exports = exports;
     }
 
-    /** Refreshes the index on the same pool the exporters select by qualifier. */
+    /**
+     * Refreshes the index on the same pool the exporters select by qualifier.
+     */
     @ChronelScheduled(name = "report", scheduler = "scheduledExecutor", fixedRate = "10s")
     public void publish() {
         published = exports.readyQuarters();

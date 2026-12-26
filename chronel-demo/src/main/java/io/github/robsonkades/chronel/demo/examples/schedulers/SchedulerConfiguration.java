@@ -17,7 +17,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
  */
 @Configuration(proxyBeanMethods = false)
 class SchedulerConfiguration {
-    /** Provides the scheduler beans selected by the active profiles. */
+    /**
+     * Provides the scheduler beans selected by the active profiles.
+     */
     SchedulerConfiguration() {
     }
 
@@ -67,12 +69,16 @@ class SchedulerConfiguration {
         return new ScheduledThreadPoolExecutor(2, Thread.ofPlatform().name("NATIVE-", 1).factory());
     }
 
-    /** Activates Spring Boot's scheduler in the {@code boot} profile. */
+    /**
+     * Activates Spring Boot's scheduler in the {@code boot} profile.
+     */
     @Configuration(proxyBeanMethods = false)
     @Profile("boot")
     @EnableScheduling
     static class BootScheduling {
-        /** Enables the profile that delegates scheduler creation to Spring Boot. */
+        /**
+         * Enables the profile that delegates scheduler creation to Spring Boot.
+         */
         BootScheduling() {
         }
     }
@@ -81,7 +87,7 @@ class SchedulerConfiguration {
      * Configures a bounded pool that waits for running work on shutdown.
      *
      * @param prefix thread name prefix
-     * @param size number of worker threads
+     * @param size   number of worker threads
      * @return the configured Spring scheduler
      */
     private static ThreadPoolTaskScheduler pool(final String prefix, final int size) {

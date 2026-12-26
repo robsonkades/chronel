@@ -12,7 +12,9 @@ import io.github.robsonkades.chronel.demo.examples.recurring.CustomerStatements;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
-/** Pauses and resumes a single customer by reusing its generated task key. */
+/**
+ * Pauses and resumes a single customer by reusing its generated task key.
+ */
 @RestController
 @RequestMapping("/jobs/customers/{id}")
 class ScheduleControls {
@@ -23,7 +25,7 @@ class ScheduleControls {
      * Connects customer IDs to the Chronel control operations.
      *
      * @param statements owner of the per-customer keys
-     * @param scheduler controls the stored instances
+     * @param scheduler  controls the stored instances
      */
     ScheduleControls(final CustomerStatements statements, final ChronelScheduler scheduler) {
         this.statements = statements;

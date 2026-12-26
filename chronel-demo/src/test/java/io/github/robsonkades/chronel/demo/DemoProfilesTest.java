@@ -25,11 +25,7 @@ import static org.awaitility.Awaitility.await;
 class DemoProfilesTest {
     @DisplayName("Resolves an explicit pool by name, qualifier, or property")
     @ParameterizedTest(name = "{0} routes unqualified tasks to {1}")
-    @CsvSource({
-            "pools,   DEFAULT-",
-            "primary, PRIMARY-",
-            "single,  SCHED-"
-    })
+    @CsvSource({"pools,   DEFAULT-", "primary, PRIMARY-", "single,  SCHED-"})
     void explicitPoolWorksByNameQualifierAndPlaceholder(final String profile, final String defaultPool, final CapturedOutput output) {
         try (var app = start("--spring.profiles.active=" + profile)) {
             triggerRecurringJobs(app);
@@ -85,8 +81,7 @@ class DemoProfilesTest {
                 assertInvoiceThreads(output.getOut(), "RETRY-", "RETRY-");
             });
             final var jdbc = app.getBean(JdbcTemplate.class);
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where last_failure is not null",
-                    Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from chronel_task where last_failure is not null", Integer.class)).isZero();
         }
     }
 
@@ -102,13 +97,13 @@ class DemoProfilesTest {
     @Test
     void explicitBeanSelection(final CapturedOutput output) {
         try (var app = start("--spring.profiles.active=beans")) {
-            app.getBean(JdbcTemplate.class).update("""
-                    update chronel_task set execution_time = ?
-                    where task_name in ('payment-history', 'unpaid-count') and not picked
-                    """, Instant.EPOCH);
-            await().untilAsserted(() -> assertThat(output.getOut()).contains(
-                    "Open invoices for 456 [1002]", "Paid invoices for 456 [1005]", "Unpaid invoices 2"
-            ));
+            app.getBean(JdbcTemplate.class).update(
+                    """
+                            update chronel_task set execution_time = ?
+                            where task_name in ('payment-history', 'unpaid-count') and not picked
+                            """, Instant.EPOCH
+            );
+            await().untilAsserted(() -> assertThat(output.getOut()).contains("Open invoices for 456 [1002]", "Paid invoices for 456 [1005]", "Unpaid invoices 2"));
         }
     }
 
@@ -130,8 +125,7 @@ class DemoProfilesTest {
     }
 
     private static void assertInvoiceThreads(final String logs, final String defaultPool, final String customerPool) {
-        assertThat(logs).contains("Invoice demo-now | thread=" + defaultPool)
-                .contains("Reconciliation completed | thread=" + defaultPool);
+        assertThat(logs).contains("Invoice demo-now | thread=" + defaultPool).contains("Reconciliation completed | thread=" + defaultPool);
         for (final var customer : new long[]{123, 456, 789}) {
             assertThat(logs).contains("Recurring invoice for customer " + customer + " | thread=" + customerPool);
         }
@@ -146,19 +140,17 @@ class DemoProfilesTest {
 
     private static void triggerRecurringJobs(final ConfigurableApplicationContext app) {
         // Bring the first execution forward without changing the registered schedules.
-        app.getBean(JdbcTemplate.class).update("""
-                update chronel_task set execution_time = ?
-                where task_name in ('customer-invoice', 'reconcile', 'report') and not picked
-                """, Instant.EPOCH);
+        app.getBean(JdbcTemplate.class).update(
+                """
+                        update chronel_task set execution_time = ?
+                        where task_name in ('customer-invoice', 'reconcile', 'report') and not picked
+                        """, Instant.EPOCH
+        );
     }
 
     private static ConfigurableApplicationContext start(final String option) {
         return new SpringApplicationBuilder(DemoApplication.class)
                 .web(WebApplicationType.NONE)
-                .run(
-                        option,
-                        "--spring.main.banner-mode=off",
-                        "--spring.datasource.url=jdbc:h2:mem:" + UUID.randomUUID()
-                );
+                .run(option, "--spring.main.banner-mode=off", "--spring.datasource.url=jdbc:h2:mem:" + UUID.randomUUID());
     }
 }

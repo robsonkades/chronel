@@ -2,7 +2,8 @@
 
 [Repositório](../../README.md) · [English](../en/README.md)
 
-O Chronel agenda tarefas avulsas e recorrentes no Spring Boot. Cada cliente pode ter sua própria agenda e seus próprios dados. Os workers coordenam a execução pela tabela JDBC compartilhada `chronel_task`.
+O Chronel agenda tarefas avulsas e recorrentes no Spring Boot. Cada cliente pode ter sua própria agenda e seus próprios
+dados. Os workers coordenam a execução pela tabela JDBC compartilhada `chronel_task`.
 
 Este guia cobre a versão `0.1.0-SNAPSHOT`, compilada com Java 25 e Spring Boot 4.2.1.
 
@@ -21,7 +22,8 @@ Este guia cobre a versão `0.1.0-SNAPSHOT`, compilada com Java 25 e Spring Boot 
 
 ## Implante e opere uma fila
 
-- [Prepare a aplicação para produção](production-guide.md) com uma lista de verificação, testes de homologação e orientações de reversão.
+- [Prepare a aplicação para produção](production-guide.md) com uma lista de verificação, testes de homologação e
+  orientações de reversão.
 - [Monitore a fila](observability.md) com Prometheus e Grafana.
 - [Diagnostique uma tarefa que não executou](troubleshooting.md) usando a chave, o estado da linha e as métricas.
 - [Distribua a carga entre instâncias](scalability.md) e separe produtores de workers.

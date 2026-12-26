@@ -87,9 +87,7 @@ class ScheduleTest {
     @DisplayName("Rejects invalid cron expressions during registration")
     @Test
     void invalidCronFailsAtRegistration() {
-        assertThatThrownBy(() -> Schedule.cron("broken", ZoneOffset.UTC))
-                .isInstanceOf(InvalidScheduleException.class)
-                .hasCauseInstanceOf(InvalidCronExpressionException.class);
+        assertThatThrownBy(() -> Schedule.cron("broken", ZoneOffset.UTC)).isInstanceOf(InvalidScheduleException.class).hasCauseInstanceOf(InvalidCronExpressionException.class);
     }
 
     @DisplayName("Rejects impossible calendar dates when computing the next occurrence")

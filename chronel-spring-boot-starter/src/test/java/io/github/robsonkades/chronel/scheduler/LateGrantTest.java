@@ -6,8 +6,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import example.HostApplication.Invoice;
 import example.HostApplication;
+import example.HostApplication.Invoice;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,18 +28,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
-@SpringBootTest(
-        classes = HostApplication.class,
-        properties = {
-                "chronel.worker-enabled=false",
-                "chronel.workers=1",
-                "chronel.max-attempts=2",
-                "chronel.retry-delay=1ms",
-                "chronel.heartbeat-interval=100ms",
-                "chronel.lease-duration=400ms",
-                "chronel.poll-interval=10ms"
-        }
-)
+@SpringBootTest(classes = HostApplication.class, properties = {"chronel.worker-enabled=false", "chronel.workers=1", "chronel.max-attempts=2", "chronel.retry-delay=1ms", "chronel.heartbeat-interval=100ms", "chronel.lease-duration=400ms", "chronel.poll-interval=10ms"})
 @DisplayName("Delayed acquisition responses")
 class LateGrantTest {
     @DisplayName("Prevents duplicate execution after another worker recovers and completes the task")

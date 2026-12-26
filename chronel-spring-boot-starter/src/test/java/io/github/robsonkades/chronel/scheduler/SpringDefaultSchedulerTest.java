@@ -13,14 +13,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(
-        classes = {HostApplication.class, SpringDefaultSchedulerTest.ScheduledJobs.class},
-        properties = {
-                "chronel.worker-enabled=true",
-                "spring.task.scheduling.thread-name-prefix=boot-scheduler-",
-                "spring.task.scheduling.pool.size=2"
-        }
-)
+@SpringBootTest(classes = {HostApplication.class, SpringDefaultSchedulerTest.ScheduledJobs.class}, properties = {"chronel.worker-enabled=true", "spring.task.scheduling.thread-name-prefix=boot-scheduler-", "spring.task.scheduling.pool.size=2"})
 @DisplayName("Spring Boot default scheduler")
 class SpringDefaultSchedulerTest {
     @TestConfiguration(proxyBeanMethods = false)

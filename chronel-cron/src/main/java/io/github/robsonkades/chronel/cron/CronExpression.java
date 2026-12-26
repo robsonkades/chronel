@@ -51,15 +51,7 @@ public final class CronExpression {
     private static final int MAX_FIELD_ITEMS = 128;
     static final int MAX_ATTEMPTS = 366;
 
-    private static final String[] MACROS = new String[]{
-            "@yearly", "0 0 0 1 1 *",
-            "@annually", "0 0 0 1 1 *",
-            "@monthly", "0 0 0 1 * *",
-            "@weekly", "0 0 0 * * 0",
-            "@daily", "0 0 0 * * *",
-            "@midnight", "0 0 0 * * *",
-            "@hourly", "0 0 * * * *"
-    };
+    private static final String[] MACROS = new String[]{"@yearly", "0 0 0 1 1 *", "@annually", "0 0 0 1 1 *", "@monthly", "0 0 0 1 * *", "@weekly", "0 0 0 * * 0", "@daily", "0 0 0 * * *", "@midnight", "0 0 0 * * *", "@hourly", "0 0 * * * *"};
 
     private final CronField[] fields;
 
@@ -179,7 +171,7 @@ public final class CronExpression {
      * </ul>
      *
      * @param expression the expression string to parse, up to 4096 UTF-16 code units
-     * and 128 comma-separated items per field
+     *                   and 128 comma-separated items per field
      * @return the parsed {@code CronExpression} object
      * @throws InvalidCronExpressionException if the expression is malformed or exceeds the parser limits
      */
@@ -192,8 +184,7 @@ public final class CronExpression {
         final var resolved = resolveMacros(expression);
         final var fields = StringUtils.splitFields(resolved);
         if (fields.length != 6) {
-            throw new InvalidCronExpressionException(String.format(
-                    "Cron expression must consist of 6 fields (found %d in \"%s\")", fields.length, resolved));
+            throw new InvalidCronExpressionException(String.format("Cron expression must consist of 6 fields (found %d in \"%s\")", fields.length, resolved));
         }
         for (final var field : fields) {
             int items = 1;
@@ -292,8 +283,7 @@ public final class CronExpression {
         if (local == null) {
             return null;
         }
-        @SuppressWarnings("unchecked")
-        final var reanchored = (T) local.atZone(zoned.getZone());
+        @SuppressWarnings("unchecked") final var reanchored = (T) local.atZone(zoned.getZone());
         return reanchored.compareTo(seed) > 0 ? reanchored : null;
     }
 
@@ -325,8 +315,7 @@ public final class CronExpression {
 
     @Override
     public boolean equals(final @Nullable Object other) {
-        return (this == other || (other instanceof CronExpression that &&
-                Arrays.equals(this.fields, that.fields)));
+        return (this == other || (other instanceof CronExpression that && Arrays.equals(this.fields, that.fields)));
     }
 
     @Override

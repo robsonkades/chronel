@@ -1,6 +1,6 @@
 name: Feature request
 description: Propose a change to Chronel and explain who would benefit.
-labels: ["enhancement"]
+labels: [ "enhancement" ]
 body:
   - type: markdown
     attributes:

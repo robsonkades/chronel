@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Serves the CSV files created by the quarterly export tasks. */
+/**
+ * Serves the CSV files created by the quarterly export tasks.
+ */
 @RestController
 @Profile({"pools", "single"})
 class ExportController {
@@ -37,8 +39,6 @@ class ExportController {
         if (file == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=invoices-2025-Q" + quarter + ".csv")
-                .body(file);
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=invoices-2025-Q" + quarter + ".csv").body(file);
     }
 }

@@ -11,7 +11,7 @@ import io.github.robsonkades.chronel.scheduler.Schedule;
 /**
  * Schedules settlement at 09:00 on the next working day in the clearing bank's time zone.
  *
- * @param zone time zone used for both the date and the settlement time
+ * @param zone     time zone used for both the date and the settlement time
  * @param closures additional local dates when the bank is closed
  */
 record SettlementSchedule(ZoneId zone, Set<LocalDate> closures) implements Schedule {

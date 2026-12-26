@@ -1,5 +1,7 @@
 {
   "resources": [
-    { "glob": "io/github/robsonkades/chronel/scheduler/schema-*.sql" }
+    {
+      "glob": "io/github/robsonkades/chronel/scheduler/schema-*.sql"
+    }
   ]
 }

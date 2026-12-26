@@ -86,10 +86,10 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      * Combines task beans and annotated methods into one immutable routing snapshot.
      * The snapshot becomes visible only after every definition has been validated.
      *
-     * @throws TaskRegistryException if two definitions use the same persistent name
+     * @throws TaskRegistryException          if two definitions use the same persistent name
      * @throws InvalidTaskDefinitionException if handler validation or payload type validation fails
-     * @throws InvalidScheduleException if an annotated task has an invalid schedule
-     * @throws InvalidTaskKeyException if a task name is invalid
+     * @throws InvalidScheduleException       if an annotated task has an invalid schedule
+     * @throws InvalidTaskKeyException        if a task name is invalid
      */
     @Override
     public void afterSingletonsInstantiated() {
@@ -168,7 +168,7 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      * @param task  exact registered definition instance
      * @param input application payload
      * @return the validated JSON payload
-     * @throws UnregisteredTaskException if the supplied definition is not the registered instance
+     * @throws UnregisteredTaskException   if the supplied definition is not the registered instance
      * @throws InvalidTaskPayloadException for incompatible input, JSON null or excessive length
      */
     public <T> String encode(final Task.OneTime<T> task, final T input) {
@@ -204,7 +204,7 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      * @param input application payload
      * @return the unique matching definition
      * @throws UnregisteredTaskException if no definition matches the input type
-     * @throws AmbiguousTaskException if multiple definitions match the input type
+     * @throws AmbiguousTaskException    if multiple definitions match the input type
      */
     public Task.OneTime<?> forInput(final Object input) {
         final Class<?> type = Objects.requireNonNull(input, "input").getClass();

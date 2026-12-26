@@ -63,8 +63,7 @@ final class CompositeCronField extends CronField {
         T result = null;
         for (final var field : this.fields) {
             final var candidate = field.nextOrSame(temporal);
-            if (result == null ||
-                    candidate != null && candidate.compareTo(result) < 0) {
+            if (result == null || candidate != null && candidate.compareTo(result) < 0) {
                 result = candidate;
             }
         }
@@ -85,8 +84,7 @@ final class CompositeCronField extends CronField {
         if (!(o instanceof CompositeCronField other)) {
             return false;
         }
-        return type() == other.type() &&
-                this.value.equals(other.value);
+        return type() == other.type() && this.value.equals(other.value);
     }
 
     @Override

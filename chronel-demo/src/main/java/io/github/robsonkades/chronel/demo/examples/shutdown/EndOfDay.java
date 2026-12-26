@@ -13,7 +13,9 @@ import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.ChronelShutdown;
 import io.github.robsonkades.chronel.scheduler.ChronelTask;
 
-/** Uses the standalone {@code shutdown} profile to finish a batch and close the Spring application. */
+/**
+ * Uses the standalone {@code shutdown} profile to finish a batch and close the Spring application.
+ */
 @Component
 @Profile("shutdown")
 class EndOfDay {
@@ -33,8 +35,8 @@ class EndOfDay {
      * Connects the final task to the ledger and the application shutdown handle.
      *
      * @param scheduler submits the closing task
-     * @param shutdown requests closure after processing
-     * @param database source of recorded payments
+     * @param shutdown  requests closure after processing
+     * @param database  source of recorded payments
      */
     EndOfDay(final ChronelScheduler scheduler, final ChronelShutdown shutdown, final JdbcClient database) {
         this.scheduler = scheduler;
@@ -42,7 +44,9 @@ class EndOfDay {
         this.database = database;
     }
 
-    /** Submits the closing task when Spring signals that the application is ready. */
+    /**
+     * Submits the closing task when Spring signals that the application is ready.
+     */
     @EventListener(ApplicationReadyEvent.class)
     void start() {
         scheduler.enqueue(new CloseDay("BRL"));

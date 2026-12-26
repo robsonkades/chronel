@@ -44,13 +44,13 @@ class MismatchedTransactionTest {
     void aSynchronizedConnectionCannotCommitWorkOutsideTheCallersTransaction() {
         transactions.executeWithoutResult(status -> {
             // A read can bind a connection even when another database owns the transaction.
-            jdbc.queryForObject("select 1", Integer.class);
+            jdbc.queryForObject("SELECT 1", Integer.class);
             assertThatThrownBy(() -> scheduler.schedule(new HostApplication.Invoice(1), "wrong-db", Instant.EPOCH))
                     .isInstanceOf(TaskTransactionException.class)
                     .hasMessageContaining("transactional DataSource");
             status.setRollbackOnly();
         });
-        assertThat(jdbc.queryForList("select task_id from chronel_task")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT task_id FROM chronel_task")).isEmpty();
     }
 
     @DisplayName("Disabling auto-commit leaves the second connection outside the transaction")
@@ -62,9 +62,10 @@ class MismatchedTransactionTest {
                 return null;
             });
             assertThatThrownBy(() -> scheduler.enqueue(new HostApplication.Invoice(2)))
-                .isInstanceOf(TaskTransactionException.class).hasMessageContaining("transactional DataSource");
+                    .isInstanceOf(TaskTransactionException.class)
+                    .hasMessageContaining("transactional DataSource");
             status.setRollbackOnly();
         });
-        assertThat(jdbc.queryForList("select task_id from chronel_task")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT task_id FROM chronel_task")).isEmpty();
     }
 }

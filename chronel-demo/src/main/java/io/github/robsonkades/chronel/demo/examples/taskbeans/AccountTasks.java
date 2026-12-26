@@ -16,12 +16,16 @@ import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.Schedule;
 import io.github.robsonkades.chronel.scheduler.Task;
 
-/** Demonstrates explicit task selection when two registered beans accept the same input class. */
+/**
+ * Demonstrates explicit task selection when two registered beans accept the same input class.
+ */
 @Configuration(proxyBeanMethods = false)
 @Profile("beans")
 @RegisterReflectionForBinding(AccountTasks.Account.class)
 class AccountTasks {
-    /** Groups the task definitions for the beans profile. */
+    /**
+     * Groups the task definitions for the beans profile.
+     */
     AccountTasks() {
     }
 
@@ -41,11 +45,16 @@ class AccountTasks {
      */
     @Bean
     Task.OneTime<Account> openInvoices(final JdbcClient database) {
-        return new Task.OneTime<>("open-invoices", Account.class, account -> {
-            final var numbers = database.sql("select number from demo_invoice where customer_id = ? and paid < amount order by number")
-                    .param(account.customerId()).query(Long.class).list();
+        return new Task.OneTime<>(
+                "open-invoices", Account.class, account -> {
+            final var numbers = database
+                    .sql("select number from demo_invoice where customer_id = ? and paid < amount order by number")
+                    .param(account.customerId())
+                    .query(Long.class)
+                    .list();
             JobLog.info("Open invoices for " + account.customerId() + " " + numbers);
-        });
+        }
+        );
     }
 
     /**
@@ -56,19 +65,24 @@ class AccountTasks {
      */
     @Bean
     Task.OneTime<Account> paymentHistory(final JdbcClient database) {
-        return new Task.OneTime<>("payment-history", Account.class, account -> {
-            final var numbers = database.sql("select number from demo_invoice where customer_id = ? and paid = amount order by number")
-                    .param(account.customerId()).query(Long.class).list();
+        return new Task.OneTime<>(
+                "payment-history", Account.class, account -> {
+            final var numbers = database
+                    .sql("select number from demo_invoice where customer_id = ? and paid = amount order by number")
+                    .param(account.customerId())
+                    .query(Long.class)
+                    .list();
             JobLog.info("Paid invoices for " + account.customerId() + " " + numbers);
-        });
+        }
+        );
     }
 
     /**
      * Selects each registered bean explicitly to avoid ambiguous type-based routing.
      *
      * @param scheduler Chronel submission API
-     * @param open one-time query for outstanding invoices
-     * @param paid query repeated five seconds after each completion
+     * @param open      one-time query for outstanding invoices
+     * @param paid      query repeated five seconds after each completion
      * @return the startup runner that submits both queries for account 456
      */
     @Bean
@@ -93,9 +107,11 @@ class AccountTasks {
      */
     @Bean
     Task.Recurring unpaidInvoiceCount(final JdbcClient database) {
-        return new Task.Recurring("unpaid-count", Schedule.fixedRate(Duration.ofSeconds(10)), () -> {
+        return new Task.Recurring(
+                "unpaid-count", Schedule.fixedRate(Duration.ofSeconds(10)), () -> {
             final var count = database.sql("select count(*) from demo_invoice where paid < amount").query(Integer.class).single();
             JobLog.info("Unpaid invoices " + count);
-        });
+        }
+        );
     }
 }

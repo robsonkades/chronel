@@ -23,10 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"spring.profiles.active=pools", "server.address=127.0.0.1", "spring.datasource.url=jdbc:h2:mem:examples"}
-)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"spring.profiles.active=pools", "server.address=127.0.0.1", "spring.datasource.url=jdbc:h2:mem:examples"})
 @DirtiesContext
 @DisplayName("Scheduling examples over HTTP")
 class DemoExamplesTest {
@@ -77,8 +74,7 @@ class DemoExamplesTest {
     @DisplayName("Rejects delivery of a missing invoice without creating a mailbox entry")
     @Test
     void rejectMissingInvoice() {
-        assertThatThrownBy(() -> api.post().uri("/invoices/9999/send").retrieve().toBodilessEntity())
-                .isInstanceOf(HttpClientErrorException.NotFound.class);
+        assertThatThrownBy(() -> api.post().uri("/invoices/9999/send").retrieve().toBodilessEntity()).isInstanceOf(HttpClientErrorException.NotFound.class);
         assertThat(jdbc.queryForObject("select count(*) from demo_delivery where invoice_number = 9999", Integer.class)).isZero();
     }
 
@@ -130,9 +126,7 @@ class DemoExamplesTest {
                 """);
         jdbc.update("update chronel_task set execution_time = ? where task_name = 'cleanup-mailbox'", Instant.EPOCH);
 
-        await().untilAsserted(() -> assertThat(jdbc.queryForList(
-                "select id from demo_delivery where id in ('old', 'recent')", String.class
-        )).containsExactly("recent"));
+        await().untilAsserted(() -> assertThat(jdbc.queryForList("select id from demo_delivery where id in ('old', 'recent')", String.class)).containsExactly("recent"));
     }
 
     @DisplayName("Only one customer can hold a seat and expiry releases it for another booking")
@@ -181,7 +175,9 @@ class DemoExamplesTest {
         final var id = hold.id().toString();
         assertThat(jdbc.update("update chronel_task set execution_time = ? where task_name = 'expire-hold' and task_id = ?", Instant.EPOCH, id)).isOne();
         await().untilAsserted(() -> assertThat(jdbc.queryForObject(
-                "select count(*) from chronel_task where task_name = 'expire-hold' and task_id = ?", Integer.class, id
+                "select count(*) from chronel_task where task_name = 'expire-hold' and task_id = ?",
+                Integer.class,
+                id
         )).isZero());
     }
 }

@@ -2,7 +2,8 @@
 
 [Documentation](README.md) · [Português (Brasil)](../pt-BR/getting-started.md)
 
-Run the Spring Boot demo against an in-memory H2 database. You need JDK 25, PowerShell and a free local port. The examples use port 18080.
+Run the Spring Boot demo against an in-memory H2 database. You need JDK 25, PowerShell and a free local port. The
+examples use port 18080.
 
 ## 1. Build and start the demo
 
@@ -35,6 +36,7 @@ Every request to `GET /jobs` schedules another invoice.
 ## 3. Stop the demo
 
 Press Ctrl+C in the first terminal. H2 discards the demo queue at shutdown.
-The [restart test](../../chronel-spring-boot-starter/src/test/java/io/github/robsonkades/chronel/scheduler/RestartTest.java) uses a temporary H2 file to exercise persistence.
+The [restart test](../../chronel-spring-boot-starter/src/test/java/io/github/robsonkades/chronel/scheduler/RestartTest.java)
+uses a temporary H2 file to exercise persistence.
 
 Next, [try other profiles and pause a customer](demo.md) or [add Chronel to your application](installation.md).

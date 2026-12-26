@@ -2,11 +2,14 @@
 
 [Documentation](README.md) · [Português (Brasil)](../pt-BR/scheduling.md)
 
-[Install the queue](installation.md) first. The examples below illustrate separate application configurations. Supply your own domain types and services.
+[Install the queue](installation.md) first. The examples below illustrate separate application configurations. Supply
+your own domain types and services.
 
 ## Register annotated methods
 
-See [an annotated task](../../chronel-demo/src/main/java/io/github/robsonkades/chronel/demo/examples/enqueue/InvoiceDelivery.java) and [a cron schedule](../../chronel-demo/src/main/java/io/github/robsonkades/chronel/demo/examples/cron/InvoiceReconciliation.java) in the demo.
+See [an annotated task](../../chronel-demo/src/main/java/io/github/robsonkades/chronel/demo/examples/enqueue/InvoiceDelivery.java)
+and [a cron schedule](../../chronel-demo/src/main/java/io/github/robsonkades/chronel/demo/examples/cron/InvoiceReconciliation.java)
+in the demo.
 The handler can open a Spring transaction after the acquisition commits.
 
 ```java
@@ -197,6 +200,7 @@ Inject `ChronelScheduler` and the registered `Task.OneTime<Invoice>` bean. Call
 `scheduler.schedule(sendInvoice, "order-42", invoice, when)` with an `Instant`.
 An optional fifth argument sets priority. Earlier eligibility wins, then higher priority.
 The returned `TaskKey` works with `pause` and `resume`. Only `Task.Recurring`
-and `@ChronelScheduled` use the fixed ID `recurring`. A pause prevents new acquisitions and lets an active attempt finish.
+and `@ChronelScheduled` use the fixed ID `recurring`. A pause prevents new acquisitions and lets an active attempt
+finish.
 
 See [execution and shutdown](execution.md) for retries and recovery.

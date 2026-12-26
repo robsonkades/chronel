@@ -3,11 +3,15 @@ package io.github.robsonkades.chronel.demo.examples.support;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Shows which thread executes each step across the scheduler examples. */
+/**
+ * Shows which thread executes each step across the scheduler examples.
+ */
 public final class JobLog {
     private static final Logger LOG = LoggerFactory.getLogger(JobLog.class);
 
-    /** Keeps the logging helper static. */
+    /**
+     * Keeps the logging helper static.
+     */
     private JobLog() {
     }
 

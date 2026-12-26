@@ -20,7 +20,8 @@ delegate those operations to an authorized application with those definitions.
   a private copy of the host Jackson configuration. It disables global
   default typing and rejects class-name type IDs. A root input annotated with
   `@JsonTypeInfo` using `CLASS` or `MINIMAL_CLASS` fails registration at
-  application startup. Use explicitly registered logical names for polymorphic DTOs. Review custom serializers, deserializers,
+  application startup. Use explicitly registered logical names for polymorphic DTOs. Review custom serializers,
+  deserializers,
   mix-ins and type resolvers as application code. Fields limited to a
   runtime subclass can be omitted when using a base type.
 - Submit a single JSON value with unique object keys. Chronel rejects duplicate

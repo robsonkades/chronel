@@ -16,7 +16,9 @@ import io.github.robsonkades.chronel.demo.examples.support.JobLog;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.ChronelTask;
 
-/** Submits four one-time tasks that share a scheduler selected by the {@code finance} qualifier. */
+/**
+ * Submits four one-time tasks that share a scheduler selected by the {@code finance} qualifier.
+ */
 @Component
 @Profile({"pools", "single"})
 public class QuarterlyExports implements ApplicationRunner {
@@ -36,7 +38,7 @@ public class QuarterlyExports implements ApplicationRunner {
      * Uses the invoice ledger as the source for each submitted export.
      *
      * @param scheduler Chronel submission API
-     * @param database source of invoice rows
+     * @param database  source of invoice rows
      */
     QuarterlyExports(final ChronelScheduler scheduler, final JdbcClient database) {
         this.scheduler = scheduler;
@@ -65,10 +67,12 @@ public class QuarterlyExports implements ApplicationRunner {
         final var quarter = request.quarter();
         JobLog.info("Export " + quarter + " started");
         final var start = LocalDate.of(2025, 1, 1).plusMonths(3L * (quarter - 1));
-        final var rows = database.sql("""
-                select number, customer_id, issued_on, amount from demo_invoice
-                where issued_on >= ? and issued_on < ? order by number
-                """).params(start, start.plusMonths(3))
+        final var rows = database
+                .sql("""
+                        select number, customer_id, issued_on, amount from demo_invoice
+                        where issued_on >= ? and issued_on < ? order by number
+                        """)
+                .params(start, start.plusMonths(3))
                 .query((row, index) -> String.join(",", row.getString("number"), row.getString("customer_id"), row.getString("issued_on"), row.getString("amount")))
                 .list();
         files.put(quarter, "invoice,customer,issued_on,amount\r\n" + String.join("\r\n", rows) + "\r\n");

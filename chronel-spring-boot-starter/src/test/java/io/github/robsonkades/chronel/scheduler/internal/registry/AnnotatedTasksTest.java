@@ -38,13 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(
-        classes = {HostApplication.class, AnnotatedTasksTest.Definitions.class},
-        properties = {
-                "chronel.worker-enabled=true",
-                "spring.datasource.url=jdbc:h2:mem:chronel-annotations"
-        }
-)
+@SpringBootTest(classes = {HostApplication.class, AnnotatedTasksTest.Definitions.class}, properties = {"chronel.worker-enabled=true", "spring.datasource.url=jdbc:h2:mem:chronel-annotations"})
 @DisplayName("Annotated tasks")
 class AnnotatedTasksTest {
     record Message(String text) {
@@ -219,9 +213,7 @@ class AnnotatedTasksTest {
         final var discovery = new AnnotatedTasks(environment);
         final var method = Invalid.class.getDeclaredMethod("invalidInterval");
 
-        assertThatThrownBy(() -> discovery.definition(new Invalid(), method))
-                .isInstanceOf(InvalidScheduleException.class)
-                .hasCauseInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> discovery.definition(new Invalid(), method)).isInstanceOf(InvalidScheduleException.class).hasCauseInstanceOf(IllegalArgumentException.class);
     }
 
     @DisplayName("Rejects conflicting schedules and missing input parameters")

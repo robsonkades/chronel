@@ -1,5 +1,7 @@
 {
   "resources": [
-    { "glob": "demo.sql" }
+    {
+      "glob": "demo.sql"
+    }
   ]
 }

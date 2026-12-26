@@ -65,7 +65,7 @@ public sealed interface Task {
         /**
          * Creates a payload handler definition.
          *
-         * @throws InvalidTaskKeyException if the name is invalid
+         * @throws InvalidTaskKeyException        if the name is invalid
          * @throws InvalidTaskDefinitionException if the input type is primitive
          */
         public OneTime {

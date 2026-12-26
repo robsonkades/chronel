@@ -23,7 +23,7 @@
  * var close = CronExpression.parse("0 0 9 L * ?");
  * var seed = ZonedDateTime.parse("2028-02-01T00:00:00Z");
  * var next = close.next(seed); // 2028-02-29T09:00Z
- * }
+ *}
  *
  * <p>Adapted from Spring Framework's {@code org.springframework.scheduling.support}
  * package under the Apache License 2.0. Source headers describe the adaptations.

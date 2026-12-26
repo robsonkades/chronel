@@ -44,11 +44,9 @@ import org.jspecify.annotations.Nullable;
  */
 abstract class CronField {
 
-    private static final String[] MONTHS = new String[]
-            {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+    private static final String[] MONTHS = new String[]{"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
 
-    private static final String[] DAYS = new String[]
-            {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
+    private static final String[] DAYS = new String[]{"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
 
     private final Type type;
 
@@ -173,25 +171,25 @@ abstract class CronField {
      */
     protected enum Type {
 
-        NANO(ChronoField.NANO_OF_SECOND, ChronoUnit.SECONDS),
-        SECOND(ChronoField.SECOND_OF_MINUTE, ChronoUnit.MINUTES, ChronoField.NANO_OF_SECOND),
-        MINUTE(ChronoField.MINUTE_OF_HOUR, ChronoUnit.HOURS, ChronoField.SECOND_OF_MINUTE, ChronoField.NANO_OF_SECOND),
-        HOUR(
+        NANO(ChronoField.NANO_OF_SECOND, ChronoUnit.SECONDS), SECOND(ChronoField.SECOND_OF_MINUTE, ChronoUnit.MINUTES, ChronoField.NANO_OF_SECOND), MINUTE(
+                ChronoField.MINUTE_OF_HOUR,
+                ChronoUnit.HOURS,
+                ChronoField.SECOND_OF_MINUTE,
+                ChronoField.NANO_OF_SECOND
+        ), HOUR(
                 ChronoField.HOUR_OF_DAY,
                 ChronoUnit.DAYS,
                 ChronoField.MINUTE_OF_HOUR,
                 ChronoField.SECOND_OF_MINUTE,
                 ChronoField.NANO_OF_SECOND
-        ),
-        DAY_OF_MONTH(
+        ), DAY_OF_MONTH(
                 ChronoField.DAY_OF_MONTH,
                 ChronoUnit.MONTHS,
                 ChronoField.HOUR_OF_DAY,
                 ChronoField.MINUTE_OF_HOUR,
                 ChronoField.SECOND_OF_MINUTE,
                 ChronoField.NANO_OF_SECOND
-        ),
-        MONTH(
+        ), MONTH(
                 ChronoField.MONTH_OF_YEAR,
                 ChronoUnit.YEARS,
                 ChronoField.DAY_OF_MONTH,
@@ -199,15 +197,7 @@ abstract class CronField {
                 ChronoField.MINUTE_OF_HOUR,
                 ChronoField.SECOND_OF_MINUTE,
                 ChronoField.NANO_OF_SECOND
-        ),
-        DAY_OF_WEEK(
-                ChronoField.DAY_OF_WEEK,
-                ChronoUnit.WEEKS,
-                ChronoField.HOUR_OF_DAY,
-                ChronoField.MINUTE_OF_HOUR,
-                ChronoField.SECOND_OF_MINUTE,
-                ChronoField.NANO_OF_SECOND
-        );
+        ), DAY_OF_WEEK(ChronoField.DAY_OF_WEEK, ChronoUnit.WEEKS, ChronoField.HOUR_OF_DAY, ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE, ChronoField.NANO_OF_SECOND);
 
         private final ChronoField field;
 
@@ -321,8 +311,7 @@ abstract class CronField {
          */
         public <T extends Temporal> T reset(final T temporal) {
             if (this == HOUR && temporal instanceof ZonedDateTime zoned) {
-                @SuppressWarnings("unchecked")
-                final var result = (T) startOfHour(zoned, zoned.getHour());
+                @SuppressWarnings("unchecked") final var result = (T) startOfHour(zoned, zoned.getHour());
                 return result;
             }
             var adjusted = temporal;

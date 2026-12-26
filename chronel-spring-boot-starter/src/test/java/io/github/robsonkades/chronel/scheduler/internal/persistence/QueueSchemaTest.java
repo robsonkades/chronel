@@ -32,9 +32,22 @@ class QueueSchemaTest {
         assertThat(sql).containsSubsequence(start, end);
         final var columns = sql.substring(sql.indexOf(start) + start.length(), sql.indexOf(end));
         assertThat(COLUMN.matcher(columns).results().map(match -> match.group(1))).containsExactlyInAnyOrder(
-                "task_name", "task_id", "payload", "recurrence", "scheduled_time", "execution_time",
-                "priority", "paused", "picked", "picked_by", "claim_token", "last_heartbeat",
-                "last_success", "last_failure", "consecutive_failures", "version"
+                "task_name",
+                "task_id",
+                "payload",
+                "recurrence",
+                "scheduled_time",
+                "execution_time",
+                "priority",
+                "paused",
+                "picked",
+                "picked_by",
+                "claim_token",
+                "last_heartbeat",
+                "last_success",
+                "last_failure",
+                "consecutive_failures",
+                "version"
         );
     }
 
@@ -42,9 +55,7 @@ class QueueSchemaTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"h2", "mysql", "postgresql", "sqlserver"})
     void standardQueueIndexesDueAndExpiredTasks(final String layout) throws IOException {
-        assertThat(schema(layout))
-                .contains("primary key(task_name,task_id)", "chronel_due", "chronel_expired")
-                .doesNotContain("chronel_lane", "chronel_turn");
+        assertThat(schema(layout)).contains("primary key(task_name,task_id)", "chronel_due", "chronel_expired").doesNotContain("chronel_lane", "chronel_turn");
     }
 
     @DisplayName("Keeps logical task keys unique across MySQL lanes")
@@ -65,7 +76,8 @@ class QueueSchemaTest {
 
     private static String schema(final String layout) throws IOException {
         final var resource = new ClassPathResource("io/github/robsonkades/chronel/scheduler/schema-" + layout + ".sql");
-        return resource.getContentAsString(StandardCharsets.UTF_8)
+        return resource
+                .getContentAsString(StandardCharsets.UTF_8)
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("(?m)--.*$", "")
                 .replaceAll("\\s+", " ")

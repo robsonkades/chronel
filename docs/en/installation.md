@@ -4,7 +4,8 @@
 
 ## Add the dependency
 
-For development builds, add this repository under `<project>` in your application's `pom.xml`. Use `mvn -U verify` to check for a newer snapshot.
+For development builds, add this repository under `<project>` in your application's `pom.xml`. Use `mvn -U verify` to
+check for a newer snapshot.
 
 ```xml
 <repositories>
@@ -17,7 +18,8 @@ For development builds, add this repository under `<project>` in your applicatio
 </repositories>
 ```
 
-To build from source instead, use JDK 25 and run `./mvnw -pl chronel-spring-boot-starter -am install` or `.\mvnw.cmd -pl chronel-spring-boot-starter -am install` on Windows from the Chronel root.
+To build from source instead, use JDK 25 and run `./mvnw -pl chronel-spring-boot-starter -am install` or
+`.\mvnw.cmd -pl chronel-spring-boot-starter -am install` on Windows from the Chronel root.
 
 Add the starter to your application's `pom.xml`.
 
@@ -29,7 +31,8 @@ Add the starter to your application's `pom.xml`.
 </dependency>
 ```
 
-Import the scheduling API from `io.github.robsonkades.chronel.scheduler`. If you use JPMS for the standalone cron library, declare `requires io.github.robsonkades.chronel.cron;`.
+Import the scheduling API from `io.github.robsonkades.chronel.scheduler`. If you use JPMS for the standalone cron
+library, declare `requires io.github.robsonkades.chronel.cron;`.
 
 Provide a JDBC driver and a Boot-managed data source. The starter uses
 `JdbcTemplate` for every scheduler operation and the application's Jackson mapper.
@@ -46,16 +49,17 @@ For a step-by-step procedure, see [manual installation, Flyway and Liquibase](da
 Run one installer for your database and queue layout. Use the standard scripts
 below for queue-wide ordering. For 32 lanes, choose the
 [SQL Server striped script](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver-striped.sql)
-or the [MySQL striped script](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql-striped.sql)
+or
+the [MySQL striped script](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql-striped.sql)
 instead. Never run both layouts on the same queue. The starter leaves schema
 initialization to the host. The demo loads the H2 script on every startup.
 
-| Installer | Acquisition with `chronel.acquisition=auto` | Tested configuration |
-| --- | --- | --- |
-| [PostgreSQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-postgresql.sql) | SKIP LOCKED and UPDATE FROM VALUES. Optional completion batches and indexed registry | PostgreSQL 16.16 |
-| [MySQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql.sql) | InnoDB SKIP LOCKED and batch update in one transaction | MySQL 8.0.46 |
-| [SQL Server](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver.sql) | Ordered TOP selection with UPDLOCK, READPAST, READCOMMITTEDLOCK and a JDBC batch update. Optional completion batches | SQL Server 2025 with RCSI on |
-| [Embedded H2](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-h2.sql) | SELECT FOR UPDATE and JDBC batch update | H2 2.5.252 |
+| Installer                                                                                                                        | Acquisition with `chronel.acquisition=auto`                                                                          | Tested configuration         |
+|----------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|------------------------------|
+| [PostgreSQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-postgresql.sql) | SKIP LOCKED and UPDATE FROM VALUES. Optional completion batches and indexed registry                                 | PostgreSQL 16.16             |
+| [MySQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql.sql)           | InnoDB SKIP LOCKED and batch update in one transaction                                                               | MySQL 8.0.46                 |
+| [SQL Server](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver.sql)  | Ordered TOP selection with UPDLOCK, READPAST, READCOMMITTEDLOCK and a JDBC batch update. Optional completion batches | SQL Server 2025 with RCSI on |
+| [Embedded H2](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-h2.sql)        | SELECT FOR UPDATE and JDBC batch update                                                                              | H2 2.5.252                   |
 
 See [acquisition modes and queue layouts](databases.md) for the optional registry and striped layouts.
 After installation, [register your handlers](scheduling.md) and verify that your application can submit a task.

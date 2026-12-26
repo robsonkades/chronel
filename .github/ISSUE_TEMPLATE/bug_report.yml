@@ -1,6 +1,6 @@
 name: Bug report
 description: Report behavior you can reproduce in Chronel.
-labels: ["bug"]
+labels: [ "bug" ]
 body:
   - type: markdown
     attributes:

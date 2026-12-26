@@ -69,7 +69,8 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
                 <configuration>
-                    <excludePackageNames>io.github.robsonkades.chronel.scheduler.internal:io.github.robsonkades.chronel.scheduler.internal.*
+                    <excludePackageNames>
+                        io.github.robsonkades.chronel.scheduler.internal:io.github.robsonkades.chronel.scheduler.internal.*
                     </excludePackageNames>
                 </configuration>
                 <executions>

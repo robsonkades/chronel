@@ -1,6 +1,6 @@
 name: Documentation issue
 description: Flag a missing step, incorrect example or translation problem.
-labels: ["documentation"]
+labels: [ "documentation" ]
 body:
   - type: input
     id: location

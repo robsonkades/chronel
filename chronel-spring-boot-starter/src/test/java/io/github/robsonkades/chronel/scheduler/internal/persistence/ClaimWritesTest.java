@@ -40,8 +40,7 @@ class ClaimWritesTest {
         final var store = new PostgresTaskGateway(partialWrite(), Set.of("invoice"), false);
         final var worker = UUID.randomUUID();
 
-        assertThatThrownBy(() -> store.markLockedRows(worker, claims, Instant.EPOCH))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> store.markLockedRows(worker, claims, Instant.EPOCH)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @DisplayName("Aborts acquisition when SQL Server skips a locked row")
@@ -51,8 +50,7 @@ class ClaimWritesTest {
         when(jdbc.batchUpdate(anyString(), any(BatchPreparedStatementSetter.class))).thenReturn(new int[]{1, 0});
         final var store = new SqlServerTaskGateway(jdbc, Set.of("invoice"));
 
-        assertThatThrownBy(() -> store.markLockedRows(UUID.randomUUID(), claims, Instant.EPOCH))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> store.markLockedRows(UUID.randomUUID(), claims, Instant.EPOCH)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @DisplayName("Requires a transaction to complete tasks on SQL Server")
@@ -99,13 +97,13 @@ class ClaimWritesTest {
     @ValueSource(ints = {0, 2, Statement.EXECUTE_FAILED})
     void everyClaimMustUpdateOneRow(final int affected) {
         assertThatThrownBy(() -> JdbcTaskGateway.verifyWrites(new int[]{1, affected}, 2))
-                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("one locked row");
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("one locked row");
     }
 
     @DisplayName("Rejects a batch with a missing update result")
     @Test
     void missingBatchResultAbortsTheGrant() {
-        assertThatThrownBy(() -> JdbcTaskGateway.verifyWrites(new int[]{1}, 2))
-                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("Incomplete");
+        assertThatThrownBy(() -> JdbcTaskGateway.verifyWrites(new int[]{1}, 2)).isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("Incomplete");
     }
 }

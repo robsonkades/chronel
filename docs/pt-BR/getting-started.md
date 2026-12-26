@@ -2,7 +2,8 @@
 
 [Documentação](README.md) · [English](../en/getting-started.md)
 
-Execute a demo do Spring Boot com um banco H2 em memória. Você precisa do JDK 25, do PowerShell e de uma porta local livre. Os exemplos usam a porta 18080.
+Execute a demo do Spring Boot com um banco H2 em memória. Você precisa do JDK 25, do PowerShell e de uma porta local
+livre. Os exemplos usam a porta 18080.
 
 ## 1. Compile e inicie a demo
 
@@ -29,12 +30,14 @@ Invoke-RestMethod -Uri $url
 ```
 
 A primeira chamada lista os agendamentos independentes dos clientes 123, 456 e 789.
-A segunda devolve a chave da nova tarefa. Acompanhe o primeiro terminal para ver a execução da fatura cerca de 30 segundos depois.
+A segunda devolve a chave da nova tarefa. Acompanhe o primeiro terminal para ver a execução da fatura cerca de 30
+segundos depois.
 Cada chamada a `GET /jobs` agenda outra fatura.
 
 ## 3. Encerre a demo
 
 Pressione Ctrl+C no primeiro terminal. O H2 descarta a fila da demo ao encerrar.
-O [teste de reinicialização](../../chronel-spring-boot-starter/src/test/java/io/github/robsonkades/chronel/scheduler/RestartTest.java) usa um arquivo temporário do H2 para verificar a persistência.
+O [teste de reinicialização](../../chronel-spring-boot-starter/src/test/java/io/github/robsonkades/chronel/scheduler/RestartTest.java)
+usa um arquivo temporário do H2 para verificar a persistência.
 
 Em seguida, [experimente os perfis e pause um cliente](demo.md) ou [integre o Chronel à sua aplicação](installation.md).

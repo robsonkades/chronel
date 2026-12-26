@@ -27,10 +27,12 @@ class ScheduledInvocationTest {
         final var task = new InvoiceTask(deliveries::add);
         final var caller = Thread.currentThread();
         final var checked = new CompletableFuture<Thread>();
-        final var invocation = new ScheduledInvocation(task.registry, task.claim, NoOpChronelMetrics.INSTANCE, () -> {
+        final var invocation = new ScheduledInvocation(
+                task.registry, task.claim, NoOpChronelMetrics.INSTANCE, () -> {
             checked.complete(Thread.currentThread());
             return false;
-        });
+        }
+        );
 
         try (var pool = new SimpleAsyncTaskScheduler()) {
             assertThat(invocation.invoke(pool, Duration.ofSeconds(3))).isFalse();

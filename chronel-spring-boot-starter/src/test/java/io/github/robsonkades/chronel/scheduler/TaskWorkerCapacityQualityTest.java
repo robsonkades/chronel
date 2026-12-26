@@ -22,16 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(
-        classes = {HostApplication.class, TaskWorkerCapacityQualityTest.Definitions.class},
-        properties = {
-                "spring.datasource.url=jdbc:h2:mem:chronel-quality-capacity",
-                "chronel.worker-enabled=true",
-                "chronel.poll-interval=1m",
-                "chronel.workers=3",
-                "chronel.batch-size=2"
-        }
-)
+@SpringBootTest(classes = {HostApplication.class, TaskWorkerCapacityQualityTest.Definitions.class}, properties = {"spring.datasource.url=jdbc:h2:mem:chronel-quality-capacity", "chronel.worker-enabled=true", "chronel.poll-interval=1m", "chronel.workers=3", "chronel.batch-size=2"})
 @DisplayName("Worker capacity under load")
 class TaskWorkerCapacityQualityTest {
     private static final int TASKS = 18;

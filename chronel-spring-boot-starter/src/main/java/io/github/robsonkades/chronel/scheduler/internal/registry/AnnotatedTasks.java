@@ -124,7 +124,7 @@ final class AnnotatedTasks {
      * @param method annotated method on the target class
      * @return the typed or recurring definition
      * @throws InvalidTaskDefinitionException for conflicting annotations or incompatible handler signatures
-     * @throws InvalidScheduleException if the recurrence is invalid
+     * @throws InvalidScheduleException       if the recurrence is invalid
      */
     Task definition(final Object bean, final Method method) {
         final var typed = method.getAnnotation(ChronelTask.class);

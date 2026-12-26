@@ -92,8 +92,8 @@ public class ChronelScheduler {
      *
      * @param input payload to serialize
      * @return the generated task key
-     * @throws UnregisteredTaskException if no handler matches the input type
-     * @throws AmbiguousTaskException if multiple handlers match the input type
+     * @throws UnregisteredTaskException   if no handler matches the input type
+     * @throws AmbiguousTaskException      if multiple handlers match the input type
      * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
      */
     public TaskKey enqueue(final Object input) {
@@ -106,8 +106,8 @@ public class ChronelScheduler {
      * @param input payload to serialize
      * @param when  earliest execution time, which may be in the past
      * @return the generated task key
-     * @throws UnregisteredTaskException if no handler matches the input type
-     * @throws AmbiguousTaskException if multiple handlers match the input type
+     * @throws UnregisteredTaskException   if no handler matches the input type
+     * @throws AmbiguousTaskException      if multiple handlers match the input type
      * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
      */
     public TaskKey schedule(final Object input, final Instant when) {
@@ -122,10 +122,10 @@ public class ChronelScheduler {
      * @param id    instance ID following the {@link TaskKey} rules
      * @param when  earliest execution time
      * @return the key combining the inferred definition name and the supplied ID
-     * @throws UnregisteredTaskException if no handler matches the input type
-     * @throws AmbiguousTaskException if multiple handlers match the input type
-     * @throws InvalidTaskKeyException if the supplied ID is invalid
-     * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
+     * @throws UnregisteredTaskException                               if no handler matches the input type
+     * @throws AmbiguousTaskException                                  if multiple handlers match the input type
+     * @throws InvalidTaskKeyException                                 if the supplied ID is invalid
+     * @throws InvalidTaskPayloadException                             if the input violates the payload type or size constraints
      * @throws org.springframework.dao.DataIntegrityViolationException if the key already exists
      */
     public TaskKey schedule(final Object input, final String id, final Instant when) {
@@ -156,9 +156,9 @@ public class ChronelScheduler {
      * @param input payload to serialize
      * @param when  earliest execution time
      * @return the key of the new instance
-     * @throws UnregisteredTaskException if the supplied task is not the registered definition
-     * @throws InvalidTaskKeyException if the supplied ID is invalid
-     * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
+     * @throws UnregisteredTaskException                               if the supplied task is not the registered definition
+     * @throws InvalidTaskKeyException                                 if the supplied ID is invalid
+     * @throws InvalidTaskPayloadException                             if the input violates the payload type or size constraints
      * @throws org.springframework.dao.DataIntegrityViolationException if the key already exists
      * @see #schedule(Task.OneTime, String, Object, Instant, int)
      */
@@ -180,9 +180,9 @@ public class ChronelScheduler {
      * @param when     earliest execution time
      * @param priority tie-breaker for equal due times
      * @return the key of the new instance
-     * @throws UnregisteredTaskException if the supplied task is not the registered definition
-     * @throws InvalidTaskKeyException if the supplied ID is invalid
-     * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
+     * @throws UnregisteredTaskException                               if the supplied task is not the registered definition
+     * @throws InvalidTaskKeyException                                 if the supplied ID is invalid
+     * @throws InvalidTaskPayloadException                             if the input violates the payload type or size constraints
      * @throws org.springframework.dao.DataIntegrityViolationException if the key already exists
      */
     public <T> TaskKey schedule(final Task.OneTime<T> task, final String id, final T input, final Instant when, final int priority) {
@@ -202,10 +202,10 @@ public class ChronelScheduler {
      * @param input    payload to reuse for each occurrence
      * @param schedule a cron, fixed-rate or fixed-delay rule created by {@link Schedule}
      * @return the key for controlling this recurrence
-     * @throws UnregisteredTaskException if no handler matches the input type
-     * @throws AmbiguousTaskException if multiple handlers match the input type
+     * @throws UnregisteredTaskException   if no handler matches the input type
+     * @throws AmbiguousTaskException      if multiple handlers match the input type
      * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
-     * @throws InvalidScheduleException if the schedule cannot be persisted or has no future match
+     * @throws InvalidScheduleException    if the schedule cannot be persisted or has no future match
      * @see #scheduleRecurring(Task.OneTime, Object, Schedule)
      */
     public TaskKey scheduleRecurring(final Object input, final Schedule schedule) {
@@ -238,9 +238,9 @@ public class ChronelScheduler {
      * @param input    payload to reuse for each occurrence
      * @param schedule a cron, fixed-rate or fixed-delay rule created by {@link Schedule}
      * @return the generated key for this recurrence
-     * @throws UnregisteredTaskException if the supplied task is not the registered definition
+     * @throws UnregisteredTaskException   if the supplied task is not the registered definition
      * @throws InvalidTaskPayloadException if the input violates the payload type or size constraints
-     * @throws InvalidScheduleException if the schedule cannot be persisted or has no future match
+     * @throws InvalidScheduleException    if the schedule cannot be persisted or has no future match
      */
     public <T> TaskKey scheduleRecurring(final Task.OneTime<T> task, final T input, final Schedule schedule) {
         final var recurrence = Schedules.encode(schedule);

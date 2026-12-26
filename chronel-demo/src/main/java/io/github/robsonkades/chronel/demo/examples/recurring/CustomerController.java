@@ -12,7 +12,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
-/** Exposes the task keys and the latest computed balance for each customer. */
+/**
+ * Exposes the task keys and the latest computed balance for each customer.
+ */
 @RestController
 @RequestMapping("/jobs/customers")
 class CustomerController {

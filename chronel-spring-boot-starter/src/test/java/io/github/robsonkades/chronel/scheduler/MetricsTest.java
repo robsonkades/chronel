@@ -6,8 +6,8 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import example.HostApplication.Invoice;
 import example.HostApplication;
+import example.HostApplication.Invoice;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -128,7 +128,7 @@ class MetricsTest {
             app.getBean(ChronelScheduler.class).schedule(new Invoice(42), Instant.EPOCH);
             final var store = app.getBean(TaskStore.class);
             final var claim = store.acquire(UUID.randomUUID()).orElseThrow();
-            app.getBean(JdbcTemplate.class).update("update chronel_task set last_heartbeat=? where claim_token=?", Instant.EPOCH, claim.token());
+            app.getBean(JdbcTemplate.class).update("UPDATE chronel_task SET last_heartbeat=? WHERE claim_token=?", Instant.EPOCH, claim.token());
             worker.start();
             final var meters = app.getBean(SimpleMeterRegistry.class);
             await().untilAsserted(() -> assertThat(meters.get("chronel.tasks.recovered").counter().count()).isEqualTo(1));

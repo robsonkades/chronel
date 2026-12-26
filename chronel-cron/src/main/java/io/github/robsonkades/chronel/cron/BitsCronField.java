@@ -242,8 +242,7 @@ final class BitsCronField extends CronField {
 
     @Override
     public boolean equals(final @Nullable Object other) {
-        return (this == other || (other instanceof BitsCronField that &&
-                type() == that.type() && this.bits == that.bits));
+        return (this == other || (other instanceof BitsCronField that && type() == that.type() && this.bits == that.bits));
     }
 
     @Override

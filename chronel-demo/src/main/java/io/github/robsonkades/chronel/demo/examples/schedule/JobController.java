@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.robsonkades.chronel.demo.examples.enqueue.InvoiceDelivery;
 
-/** Schedules a delayed delivery through the original demo endpoint. */
+/**
+ * Schedules a delayed delivery through the original demo endpoint.
+ */
 @RestController
 class JobController {
     private final InvoiceDelivery invoices;

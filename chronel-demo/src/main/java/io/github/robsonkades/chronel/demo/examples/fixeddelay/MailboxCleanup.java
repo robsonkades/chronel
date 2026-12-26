@@ -5,7 +5,9 @@ import org.springframework.stereotype.Component;
 
 import io.github.robsonkades.chronel.scheduler.ChronelScheduled;
 
-/** Demonstrates maintenance work whose next run depends on the previous completion time. */
+/**
+ * Demonstrates maintenance work whose next run depends on the previous completion time.
+ */
 @Component
 class MailboxCleanup {
     private final JdbcClient database;
@@ -19,7 +21,9 @@ class MailboxCleanup {
         this.database = database;
     }
 
-    /** Deletes delivered entries older than one day. Pending entries have no delivery timestamp and are retained. */
+    /**
+     * Deletes delivered entries older than one day. Pending entries have no delivery timestamp and are retained.
+     */
     @ChronelScheduled(name = "cleanup-mailbox", fixedDelay = "1m")
     public void removeOldDeliveries() {
         database.sql("delete from demo_delivery where delivered_at < current_timestamp - interval '1' day").update();

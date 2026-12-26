@@ -16,16 +16,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
-/** Exposes immediate submission and lookup of deliveries in the local mailbox. */
+/**
+ * Exposes immediate submission and lookup of deliveries in the local mailbox.
+ */
 @RestController
 class InvoiceController {
     /**
      * Shows the invoice associated with a task and whether its handler has run.
      *
      * @param invoiceNumber number in the sample ledger
-     * @param customerId owner of the invoice
-     * @param amount invoice amount in BRL
-     * @param deliveredAt first delivery time, or {@code null} while pending
+     * @param customerId    owner of the invoice
+     * @param amount        invoice amount in BRL
+     * @param deliveredAt   first delivery time, or {@code null} while pending
      */
     record Delivery(long invoiceNumber, long customerId, BigDecimal amount, @Nullable Instant deliveredAt) {
     }
@@ -70,7 +72,6 @@ class InvoiceController {
                 select d.invoice_number, i.customer_id, i.amount, d.delivered_at
                 from demo_delivery d join demo_invoice i on i.number = d.invoice_number
                 where d.id = ?
-                """).param(id).query(Delivery.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                """).param(id).query(Delivery.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 }

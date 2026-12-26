@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Lets a caller hold a seat, confirm the hold and watch unconfirmed seats return to availability. */
+/**
+ * Lets a caller hold a seat, confirm the hold and watch unconfirmed seats return to availability.
+ */
 @RestController
 class SeatController {
     private final SeatReservations reservations;
@@ -22,7 +24,7 @@ class SeatController {
      * Uses the reservation service for changes and the seat table for availability.
      *
      * @param reservations operations on individual holds
-     * @param database client for listing seats
+     * @param database     client for listing seats
      */
     SeatController(final SeatReservations reservations, final JdbcClient database) {
         this.reservations = reservations;

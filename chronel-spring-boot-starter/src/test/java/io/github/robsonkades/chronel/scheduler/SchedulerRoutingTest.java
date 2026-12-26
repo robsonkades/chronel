@@ -29,14 +29,7 @@ import io.github.robsonkades.chronel.scheduler.internal.worker.TaskWorker;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(
-        classes = {HostApplication.class, SchedulerRoutingTest.Pools.class},
-        properties = {
-                "chronel.worker-enabled=true",
-                "jobs.pool=finance",
-                "chronel.poll-interval=50ms"
-        }
-)
+@SpringBootTest(classes = {HostApplication.class, SchedulerRoutingTest.Pools.class}, properties = {"chronel.worker-enabled=true", "jobs.pool=finance", "chronel.poll-interval=50ms"})
 @DisplayName("Routing tasks to schedulers")
 class SchedulerRoutingTest {
     record Payment(int number) {

@@ -20,7 +20,9 @@ import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
 import io.github.robsonkades.chronel.scheduler.ChronelTask;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
-/** Shows how the {@code retry} profile handles a receipt requested before its invoice is fully paid. */
+/**
+ * Shows how the {@code retry} profile handles a receipt requested before its invoice is fully paid.
+ */
 @RestController
 @Profile("retry")
 class PaymentReceipt implements ApplicationRunner {
@@ -51,7 +53,7 @@ class PaymentReceipt implements ApplicationRunner {
      * Connects the receipt task to the same local ledger used for settlement.
      *
      * @param scheduler submits and resumes the receipt
-     * @param database source of payment status
+     * @param database  source of payment status
      */
     PaymentReceipt(final ChronelScheduler scheduler, final JdbcClient database) {
         this.scheduler = scheduler;
@@ -77,8 +79,7 @@ class PaymentReceipt implements ApplicationRunner {
     @ChronelTask("issue-receipt")
     public void issue(final Receipt receipt) {
         attempts.incrementAndGet();
-        final var paid = database.sql("select paid = amount from demo_invoice where number = ?")
-                .param(receipt.invoiceNumber()).query(Boolean.class).single();
+        final var paid = database.sql("select paid = amount from demo_invoice where number = ?").param(receipt.invoiceNumber()).query(Boolean.class).single();
         if (!paid) {
             // Chronel schedules the next attempt according to the retry policy.
             throw new PaymentPendingException();
@@ -110,7 +111,9 @@ class PaymentReceipt implements ApplicationRunner {
         }
     }
 
-    /** Signals that the receipt handler should fail this attempt until payment is complete. */
+    /**
+     * Signals that the receipt handler should fail this attempt until payment is complete.
+     */
     private static final class PaymentPendingException extends RuntimeException {
     }
 }

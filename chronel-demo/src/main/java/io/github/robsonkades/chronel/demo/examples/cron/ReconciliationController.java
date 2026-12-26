@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Lets a caller settle an invoice and observe the result of the next scheduled scan. */
+/**
+ * Lets a caller settle an invoice and observe the result of the next scheduled scan.
+ */
 @RestController
 class ReconciliationController {
     private final InvoiceReconciliation reconciliation;
@@ -20,7 +22,7 @@ class ReconciliationController {
      * Uses the same ledger as the scheduled reconciliation.
      *
      * @param reconciliation source of the latest snapshot
-     * @param database client for recording payments
+     * @param database       client for recording payments
      */
     ReconciliationController(final InvoiceReconciliation reconciliation, final JdbcClient database) {
         this.reconciliation = reconciliation;
