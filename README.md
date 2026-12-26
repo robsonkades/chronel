@@ -2,12 +2,48 @@
 
 *Every job. Right on time.* · [GitHub](https://github.com/robsonkades/chronel) · [Release notes](RELEASE_NOTES.md) · [Release guide](RELEASING.md)
 
-Chronel schedules one-time and recurring tasks in Spring Boot applications.
-Each customer can have an independent schedule and payload. Workers coordinate through the shared JDBC table `chronel_task`.
+Chronel schedules one-time and recurring jobs in Spring Boot using your existing SQL database.
+Each customer can have an independent schedule and payload. Workers across application instances share the `chronel_task` table.
 
 Java 25 · Spring Boot 4.2.1 · PostgreSQL · MySQL · SQL Server · H2
 
-[Get started](docs/en/getting-started.md) · [Documentation](docs/en/README.md) · [Language options](docs/README.md)
+**~75k job completions/s** in separate 60-second benchmarks on PostgreSQL, MySQL and SQL Server.
+Each run used five JVMs and a handler that only incremented a counter. [See throughput, P95 latency and test settings](docs/en/benchmarks.md).
+
+[Quick start](#quick-start) · [Run the demo](docs/en/getting-started.md) · [Documentation](docs/en/README.md) · [Português (Brasil)](docs/pt-BR/README.md)
+
+## Quick start
+
+Schedule an invoice for processing ten seconds after startup. [Add the starter](#maven) and [install the queue](docs/en/installation.md#install-the-queue), then put this class in a package scanned by your Spring Boot application.
+
+```java
+import java.time.Instant;
+
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
+import io.github.robsonkades.chronel.scheduler.ChronelTask;
+
+@Configuration(proxyBeanMethods = false)
+class InvoiceJobs {
+    record Invoice(long number) {}
+
+    @ChronelTask("process-invoice")
+    public void process(final Invoice invoice) {
+        System.out.println("Processing invoice " + invoice.number());
+    }
+
+    @Bean
+    ApplicationRunner scheduleInvoice(final ChronelScheduler scheduler) {
+        return args -> scheduler.schedule(new Invoice(1001), Instant.now().plusSeconds(10));
+    }
+}
+```
+
+Each application start queues one job. Keep the application running and look for `Processing invoice 1001` in the worker's console.
+For immediate processing, use `scheduler.enqueue(new Invoice(1001))`. For a daily reminder, see [recurring invoices with cron](docs/en/recipes.md#offer-immediate-delayed-and-recurring-delivery).
 
 ## Maven
 
@@ -19,6 +55,12 @@ For the development build, [enable the Central Portal snapshots repository](docs
     <artifactId>chronel-spring-boot-starter</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 </dependency>
+```
+
+For a local test with the H2 driver on the classpath and an in-memory database, add this line to `application.properties` to create the queue at startup.
+
+```properties
+spring.sql.init.schema-locations=classpath:io/github/robsonkades/chronel/scheduler/schema-h2.sql
 ```
 
 ## Documentation
