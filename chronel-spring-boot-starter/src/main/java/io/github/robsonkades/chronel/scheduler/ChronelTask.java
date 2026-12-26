@@ -14,7 +14,7 @@ import io.github.robsonkades.chronel.scheduler.internal.registry.TaskReflectiveP
  * Registers a synchronous payload handler on a Spring singleton. The method must be
  * invocable through the bean, return {@code void} and take one concrete reference type.
  * The method and its declaring bean must allow synchronous invocation without {@code @Async}.
- * Attribute values support Spring property placeholders.
+ * String attributes support Spring property placeholders.
  *
  * <p>Declare the method on an eager singleton. Private or static methods,
  * final methods on class-based proxies and parameterized arguments such as
@@ -61,4 +61,14 @@ public @interface ChronelTask {
      * @return scheduler selector, empty by default
      */
     String scheduler() default "";
+
+    /**
+     * Caps concurrent attempts for this task name across workers sharing the
+     * same Spring task registry. One-time and recurring submissions share the
+     * limit. Each attempt holds its slot through database completion. Worker
+     * and scheduler limits still apply. Separate contexts have independent limits.
+     *
+     * @return a positive limit, or zero for no additional limit
+     */
+    int maxConcurrency() default 0;
 }

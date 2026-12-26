@@ -38,6 +38,9 @@ class SchedulerRoutingTest {
     record Message(String text) {
     }
 
+    record Refund(int number) {
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class Pools {
         @Bean
@@ -85,8 +88,17 @@ class SchedulerRoutingTest {
         final BlockingQueue<String> starts = new LinkedBlockingQueue<>();
         final Semaphore permits = new Semaphore(0);
         final CountDownLatch stop = new CountDownLatch(1);
+        final CountDownLatch releaseRefund = new CountDownLatch(1);
 
-        @ChronelTask(value = "payment", scheduler = "${jobs.pool}")
+        @ChronelTask(value = "refund", scheduler = "payments", maxConcurrency = 1)
+        public void refund(final Refund refund) throws InterruptedException {
+            starts.add("refund-" + refund.number() + ":" + Thread.currentThread().getName());
+            if (!releaseRefund.await(15, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Refund was never released");
+            }
+        }
+
+        @ChronelTask(value = "payment", scheduler = "${jobs.pool}", maxConcurrency = 2)
         public void pay(final Payment payment) throws InterruptedException {
             starts.add(payment.number() + ":" + Thread.currentThread().getName());
             if (payment.number() == 42) {
@@ -115,6 +127,28 @@ class SchedulerRoutingTest {
 
     @Autowired
     private SimpleMeterRegistry meters;
+
+    @DisplayName("Shares one refund slot across recurring and one-time work while payments use the other thread")
+    @Test
+    void limitsOneTaskWithinASharedPool(
+            @Autowired final ChronelScheduler scheduler,
+            @Autowired final Jobs jobs,
+            @Autowired final JdbcTemplate jdbc
+    ) throws Exception {
+        final var recurring = scheduler.scheduleRecurring(new Refund(1), Schedule.fixedDelay(Duration.ofHours(1)));
+        try {
+            jdbc.update("update chronel_task set execution_time=? where task_id=?", Instant.EPOCH, recurring.id());
+            assertThat(jobs.next()).startsWith("refund-1:payments-");
+            final var pending = scheduler.enqueue(new Refund(2));
+            scheduler.enqueue(new Payment(0));
+            assertThat(jobs.next()).startsWith("0:payments-");
+            assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_id=? and not picked and version=0", Integer.class, pending.id())).isOne();
+        } finally {
+            jobs.releaseRefund.countDown();
+        }
+        assertThat(jobs.next()).startsWith("refund-2:payments-");
+        await().untilAsserted(() -> assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name='refund' and picked", Integer.class)).isZero());
+    }
 
     @DisplayName("Shares capacity across aliases of a saturated pool and keeps other pools available")
     @Test

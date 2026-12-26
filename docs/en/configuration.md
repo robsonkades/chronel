@@ -7,7 +7,7 @@
 | `chronel.enabled`                           | `true`    | Enable the starter                                                                                                                |
 | `chronel.worker-enabled`                    | `true`    | Start workers and register recurring rows. Disable for a producer only                                                            |
 | `chronel.startup-delay`                     | `0s`      | Wait before this worker starts polling and recovering tasks. Accepts non-negative durations such as `500ms` or `10s`              |
-| `chronel.workers`                           | `4`       | Maximum active handlers per application instance                                                                                  |
+| `chronel.workers`                           | `4`       | Maximum concurrent claims per worker                                                                                              |
 | `chronel.payload.max-chars`                 | `1048576` | Positive limit on serialized JSON in UTF-16 code units, checked on write and read                                                 |
 | `chronel.batch-size`                        | `4`       | Maximum grants per acquisition transaction                                                                                        |
 | `chronel.batch-completions`                 | `false`   | Group successful completions on PostgreSQL, SQL Server and `mysql-striped`                                                        |
@@ -66,7 +66,7 @@ confirmation fails. Keep the application and database clocks synchronized for
 delay measurements. Negative delays are recorded as zero.
 
 Pool availability is an estimate. Shared executors may also run other work,
-and `chronel.workers` limits concurrent claims across all pools in this instance.
+and `chronel.workers` limits concurrent claims across all pools of each worker.
 The acquisition query reads the due time and failure count with each claim.
 
 The last three gauges require `chronel.metrics.database.enabled=true`. Each sampler

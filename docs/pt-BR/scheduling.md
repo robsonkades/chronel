@@ -59,6 +59,32 @@ inicialização.
 O fuso padrão do cron é UTC. Se omitir o nome da recorrência, o padrão é `ClassName.methodName`.
 Um nome explícito permanece estável quando a classe ou o método muda de nome.
 
+## Limite a concorrência por tarefa
+
+Use `maxConcurrency` em `@ChronelTask` para limitar as execuções simultâneas por nome de tarefa em cada instância da
+aplicação. O limite funciona com threads virtuais e com agendadores do Spring, inclusive em um pool compartilhado.
+
+```java
+@ChronelTask(value = "data-extraction", maxConcurrency = 5)
+public void extract(ExtractionRequest request) {
+    extractionService.extract(request);
+}
+```
+
+Com `chronel.workers=8` e capacidade suficiente no agendador, até cinco extrações podem ocupar vagas ao mesmo tempo.
+Enquanto as cinco estiverem ocupadas, outras extrações ficam disponíveis no banco e o worker pode buscar outros tipos
+de tarefa. A vaga é liberada após o processamento do resultado no banco, inclusive em caso de falha. Envios avulsos
+e recorrências com o mesmo nome compartilham o limite.
+
+O starter cria um `TaskWorker` por contexto Spring. Se você criar quatro workers com o mesmo `TaskRegistry`,
+os quatro juntos poderão executar até cinco extrações. Já `chronel.workers` define a capacidade de cada worker.
+Dois contextos com registros independentes poderão executar até dez extrações no total.
+
+O padrão `0` mantém apenas os limites do worker e do agendador. Valores negativos impedem a inicialização.
+Com um único worker, aumente `chronel.workers` do padrão `4` para pelo menos `5` para atingir cinco execuções.
+Cada tarefa com limite positivo tem uma consulta de aquisição separada quando há vagas.
+O esquema do banco permanece igual.
+
 ## Escolha um agendador do Spring
 
 `@ChronelScheduled` e `@ChronelTask` aceitam `scheduler`. Informe o nome de um bean, um qualificador ou uma expressão de
@@ -119,7 +145,7 @@ O agendador configurado automaticamente pelo Spring Boot participa da seleção 
 O Chronel dispensa `@EnableScheduling`, preserva o pool da aplicação e não cria um segundo disparo do Spring para o
 método recorrente.
 
-O worker alterna entre pools com vagas. Todos compartilham o limite `chronel.workers` da instância.
+O worker alterna entre grupos de tarefas com vagas. Todos os pools do worker compartilham o limite `chronel.workers`.
 Para `ThreadPoolTaskScheduler` com `ScheduledThreadPoolExecutor` ou para um `ScheduledThreadPoolExecutor` registrado
 diretamente, o número de reservas também respeita o tamanho básico do pool.
 Outros executores podem ocultar a capacidade. Trabalho externo no mesmo pool pode atrasar o início.

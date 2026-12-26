@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
@@ -25,7 +26,7 @@ import io.github.robsonkades.chronel.scheduler.internal.persistence.TaskStore;
 import io.github.robsonkades.chronel.scheduler.internal.registry.TaskRegistry;
 
 /**
- * One acquisition filter per distinct scheduler. Aliases and the default share capacity.
+ * One destination per distinct scheduler. All its acquisition filters share capacity and backoff.
  */
 final class SchedulerPool {
     /**
@@ -36,10 +37,6 @@ final class SchedulerPool {
      * Inspectable native pool used to cap reservations at its core size.
      */
     private final @Nullable ScheduledThreadPoolExecutor executor;
-    /**
-     * Narrowed gateway when multiple scheduler groups share the worker.
-     */
-    private final @Nullable TaskGateway selection;
     /**
      * Meters shared by all definitions routed here.
      */
@@ -57,13 +54,11 @@ final class SchedulerPool {
      * Adapts an executor to Spring scheduling and exposes its capacity when available.
      *
      * @param bean      resolved scheduler or executor, or {@code null} for virtual threads
-     * @param selection pool-specific filter, or {@code null} to use the whole registry
      * @param metrics   instrumentation for this worker
      * @param name      stable scheduler tag
      * @param workers   maximum number of simultaneous claims on this instance
      */
-    private SchedulerPool(final @Nullable Object bean, final @Nullable TaskGateway selection, final ChronelMetrics metrics, final String name, final int workers) {
-        this.selection = selection;
+    private SchedulerPool(final @Nullable Object bean, final ChronelMetrics metrics, final String name, final int workers) {
         scheduler = switch (bean) {
             case null -> null;
             case TaskScheduler spring -> spring;
@@ -76,31 +71,36 @@ final class SchedulerPool {
     }
 
     /**
-     * Groups definitions by scheduler identity so aliases share capacity and membership.
+     * Groups definitions by scheduler identity so aliases share capacity and backoff.
      *
      * @param resolver Spring scheduler lookup
      * @param registry local task definitions and payload codecs
      * @param store    worker transaction boundary
      * @param metrics  instrumentation for this worker
      * @param workers  maximum number of simultaneous claims on this instance
-     * @return one acquisition pool per distinct destination
+     * @return separately polled selections for limited tasks and the remaining names in each pool
      */
-    static List<SchedulerPool> prepare(final SchedulerResolver resolver, final TaskRegistry registry, final TaskStore store, final ChronelMetrics metrics, final int workers) {
-        final var groups = new IdentityHashMap<@Nullable Object, Set<String>>();
+    static List<Selection> prepare(final SchedulerResolver resolver, final TaskRegistry registry, final TaskStore store, final ChronelMetrics metrics, final int workers) {
+        final var pools = new IdentityHashMap<@Nullable Object, SchedulerPool>();
+        final var unrestricted = new HashMap<SchedulerPool, Set<String>>();
+        final var selections = new ArrayList<Selection>();
         final var beans = new HashMap<String, @Nullable Object>();
         for (final var name : registry.names()) {
-            final var qualifier = registry.scheduler(name);
+            final var route = registry.route(name);
+            final var qualifier = route.scheduler();
             if (!beans.containsKey(qualifier)) {
                 beans.put(qualifier, resolver.resolve(qualifier));
             }
-            groups.computeIfAbsent(beans.get(qualifier), _ -> new HashSet<>()).add(name);
+            final var pool = pools.computeIfAbsent(beans.get(qualifier), bean -> new SchedulerPool(bean, metrics, resolver.nameOf(bean), workers));
+            // Several workers may collectively exceed even a limit larger than one worker's budget.
+            if (route.slots() != null) {
+                selections.add(pool.new Selection(store, Set.of(name), registry, route.slots()));
+            } else {
+                unrestricted.computeIfAbsent(pool, _ -> new HashSet<>()).add(name);
+            }
         }
-        final var pools = new ArrayList<SchedulerPool>();
-        groups.forEach((bean, names) -> {
-            final var selection = groups.size() > 1 ? store.prepareSelection(names) : null;
-            pools.add(new SchedulerPool(bean, selection, metrics, resolver.nameOf(bean), workers));
-        });
-        return pools;
+        unrestricted.forEach((pool, names) -> selections.add(pool.new Selection(store, names, registry, null)));
+        return selections;
     }
 
     /**
@@ -122,49 +122,116 @@ final class SchedulerPool {
     }
 
     /**
-     * Limits reservations to the remaining worker and executor capacity, respecting handoff backoff.
-     *
-     * @param store     worker transaction boundary
-     * @param worker    identifier of the acquiring worker
-     * @param available free worker slots
-     * @return new attempts, possibly empty when the pool is busy or unavailable
+     * A page contains either one limited task name or only unrestricted names.
+     * Each worker has one poller. Task permits are shared across pollers and must
+     * be reserved before the acquisition transaction starts.
      */
-    List<Claim> acquire(final TaskStore store, final UUID worker, final int available) {
-        if (scheduler != null && System.nanoTime() - retryAt < 0) {
-            return List.of();
+    final class Selection {
+        /** Filter for a subset of the registry, absent when every name belongs here. */
+        private final @Nullable TaskGateway gateway;
+        /** Shared task permits, absent on the unrestricted path. */
+        private final @Nullable Semaphore slots;
+
+        /**
+         * Prepares the database filter once at worker startup.
+         *
+         * @param store    worker transaction boundary
+         * @param names    task names in this selection
+         * @param registry all definitions on this worker
+         * @param slots    permits owned by the task definition, or null for unrestricted names
+         */
+        private Selection(final TaskStore store, final Set<String> names, final TaskRegistry registry, final @Nullable Semaphore slots) {
+            gateway = names.size() == registry.names().size() ? null : store.prepareSelection(names);
+            this.slots = slots;
         }
-        final int limit;
-        if (executor == null) {
-            limit = available;
-        } else {
-            limit = Math.min(available, executor.getCorePoolSize() - inFlight.get());
-            if (limit <= 0 || executor.isShutdown()) {
+
+        /**
+         * Identifies the destination used for dispatch and instrumentation.
+         *
+         * @return the scheduler shared with other selections on the same bean
+         */
+        SchedulerPool pool() {
+            return SchedulerPool.this;
+        }
+
+        /**
+         * Limits reservations before acquiring any rows.
+         *
+         * @param store     worker transaction boundary
+         * @param worker    identifier of the acquiring worker
+         * @param available free worker slots capped at the acquisition batch size
+         * @return new attempts, empty when the task or its scheduler is busy
+         */
+        List<Claim> acquire(final TaskStore store, final UUID worker, final int available) {
+            if (scheduler != null && System.nanoTime() - retryAt < 0) {
                 return List.of();
             }
+            int limit = available;
+            if (executor != null) {
+                if (executor.isShutdown()) {
+                    return List.of();
+                }
+                limit = Math.min(limit, executor.getCorePoolSize() - inFlight.get());
+            }
+            if (limit <= 0) {
+                return List.of();
+            }
+            if (slots != null) {
+                // A racing poller may take some or all of the observed permits. Never wait for them.
+                int request;
+                do {
+                    request = Math.min(limit, slots.availablePermits());
+                    if (request == 0) {
+                        return List.of();
+                    }
+                } while (!slots.tryAcquire(request));
+                limit = request;
+            }
+            int retained = 0;
+            try {
+                final var claims = query(store, worker, limit);
+                retained = claims.size();
+                if (executor != null && retained > 0) {
+                    inFlight.addAndGet(retained);
+                }
+                return claims;
+            } finally {
+                // Empty pages, partial pages and failed transactions must return unused permits.
+                if (slots != null && retained < limit) {
+                    slots.release(limit - retained);
+                }
+            }
         }
-        final var start = System.nanoTime();
-        try {
-            return selection == null ? store.acquire(worker, limit) : store.acquire(worker, limit, selection);
-        } finally {
-            metrics.acquired(System.nanoTime() - start);
-        }
-    }
 
-    /**
-     * Reserves one slot when native executor capacity is known.
-     */
-    void admitted() {
-        if (executor != null) {
-            inFlight.incrementAndGet();
+        /**
+         * Times a single acquisition transaction.
+         *
+         * @param store  worker transaction boundary
+         * @param worker identifier of the acquiring worker
+         * @param limit  slots reserved for this page
+         * @return the attempts granted by the database
+         */
+        private List<Claim> query(final TaskStore store, final UUID worker, final int limit) {
+            final var start = System.nanoTime();
+            try {
+                return gateway == null ? store.acquire(worker, limit) : store.acquire(worker, limit, gateway);
+            } finally {
+                metrics.acquired(System.nanoTime() - start);
+            }
         }
-    }
 
-    /**
-     * Returns one bounded slot after completion or failed thread startup.
-     */
-    void released() {
-        if (executor != null) {
-            inFlight.decrementAndGet();
+        /**
+         * Returns the slots for completed or undispatched claims.
+         *
+         * @param count number of claims whose ownership ended
+         */
+        void released(final int count) {
+            if (executor != null) {
+                inFlight.addAndGet(-count);
+            }
+            if (slots != null) {
+                slots.release(count);
+            }
         }
     }
 

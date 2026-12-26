@@ -50,7 +50,7 @@ import io.github.robsonkades.chronel.scheduler.exception.ChronelConfigurationExc
  * @param leaseDuration     Time before a claim expires, at least twice the heartbeat interval.
  * @param retryDelay        Wait after a failed attempt, at least one millisecond.
  * @param maxAttempts       Maximum attempts per occurrence, including the first.
- * @param workers           Maximum number of concurrent claims across all pools on this instance.
+ * @param workers           Maximum concurrent claims across all pools of each worker.
  * @param batchSize         Maximum number of claims acquired in one transaction.
  * @param acquisition       Database acquisition strategy.
  * @param batchCompletions  Whether to group successful completions on PostgreSQL, SQL Server or striped MySQL.
@@ -68,7 +68,7 @@ public record ChronelProperties(@DefaultValue("1s") Duration pollInterval, @Defa
      * @param leaseDuration     Time before a claim expires, at least twice the heartbeat interval.
      * @param retryDelay        Wait after a failed attempt, at least one millisecond.
      * @param maxAttempts       Maximum attempts per occurrence, including the first.
-     * @param workers           Maximum number of concurrent claims across all pools on this instance.
+     * @param workers           Maximum concurrent claims across all pools of each worker.
      * @param batchSize         Maximum number of claims acquired in one transaction.
      * @param acquisition       Database acquisition strategy.
      * @throws ChronelConfigurationException if a duration or count is outside its allowed range
@@ -94,7 +94,7 @@ public record ChronelProperties(@DefaultValue("1s") Duration pollInterval, @Defa
      * @param leaseDuration     Time before a claim expires, at least twice the heartbeat interval.
      * @param retryDelay        Wait after a failed attempt, at least one millisecond.
      * @param maxAttempts       Maximum attempts per occurrence, including the first.
-     * @param workers           Maximum number of concurrent claims across all pools on this instance.
+     * @param workers           Maximum concurrent claims across all pools of each worker.
      * @param batchSize         Maximum number of claims acquired in one transaction.
      * @param acquisition       Database acquisition strategy.
      * @param batchCompletions  Whether to group successful completions on PostgreSQL, SQL Server or striped MySQL.

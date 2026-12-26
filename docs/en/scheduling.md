@@ -58,6 +58,32 @@ Placeholders such as `${jobs.interval}` are resolved at startup. Cron defaults t
 An omitted recurring name defaults to `ClassName.methodName`. Explicit names remain
 stable across refactoring.
 
+## Limit concurrency per task
+
+Set `maxConcurrency` on `@ChronelTask` to cap concurrent attempts for a task name on each application instance.
+The limit works with virtual threads and Spring schedulers, including shared pools.
+
+```java
+@ChronelTask(value = "data-extraction", maxConcurrency = 5)
+public void extract(ExtractionRequest request) {
+    extractionService.extract(request);
+}
+```
+
+With `chronel.workers=8` and enough scheduler capacity, up to five extractions can hold slots at once.
+While all five slots are busy, further extractions stay available in the database and the worker can pick up other
+task types. A slot is released after database completion, including on failure. One-time and recurring submissions
+under the same name share the limit.
+
+The starter creates one `TaskWorker` per Spring context. If you create four workers sharing the same `TaskRegistry`,
+they can run up to five extractions combined. The `chronel.workers` setting controls each worker's capacity.
+Two contexts with independent registries can run up to ten extractions in total.
+
+The default `0` leaves only the worker and scheduler limits in effect. Negative values fail startup.
+With one worker, raise `chronel.workers` from the default of `4` to at least `5` to reach five concurrent attempts.
+Each task with a positive limit gets a separate acquisition query when capacity is available.
+No schema change is required.
+
 ## Choose a Spring scheduler
 
 Both `@ChronelScheduled` and `@ChronelTask` accept `scheduler`. Use a Spring bean name,
@@ -117,8 +143,8 @@ Spring Boot's auto-configured scheduler is eligible when present. Chronel does
 not require `@EnableScheduling`. The starter never changes the host pool or
 creates a second Spring trigger for a recurring method.
 
-The poller rotates through the pools with free capacity. All pools together
-share the per-instance `chronel.workers` limit. For a `ThreadPoolTaskScheduler`
+The poller rotates through groups of tasks with free capacity. All pools on a worker
+share its `chronel.workers` limit. For a `ThreadPoolTaskScheduler`
 backed by a `ScheduledThreadPoolExecutor` or a directly registered
 `ScheduledThreadPoolExecutor`, Chronel also caps its in-flight claims at the
 pool's core size. Other executors may hide their capacity. Unrelated users

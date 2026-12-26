@@ -121,15 +121,15 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
          */
         private final boolean batchCompletions;
         /**
-         * Distinct scheduler destinations visited by the polling loop.
+         * Disjoint groups of task names visited by the polling loop.
          */
-        private final List<SchedulerPool> pools;
+        private final List<SchedulerPool.Selection> selections;
         /**
          * Admission state shared by the poller and shutdown callers.
          */
         private volatile Phase phase = Phase.RUNNING;
         /**
-         * Index of the next pool to try, advanced after every probe.
+         * Index of the next selection to try, advanced after every probe.
          */
         private int cursor;
 
@@ -137,11 +137,11 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
          * Allocates independent timers for one start of this worker.
          *
          * @param batchCompletions whether to group successful attempts
-         * @param pools            prepared acquisition groups
+         * @param selections       prepared acquisition groups
          */
-        private Cycle(final boolean batchCompletions, final List<SchedulerPool> pools) {
+        private Cycle(final boolean batchCompletions, final List<SchedulerPool.Selection> selections) {
             this.batchCompletions = batchCompletions;
-            this.pools = pools;
+            this.selections = selections;
             timers.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
         }
 
@@ -210,16 +210,17 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
          *
          * @param cycle      lifecycle that owns this work
          * @param claim      attempt identified by its key and ownership token
-         * @param pool       destination scheduler and its admission limits
+         * @param selection  task group and its scheduler capacity
          * @param group      shared success batch, or {@code null} for individual completion
          * @param renewAfter first lease check deadline in monotonic nanoseconds
          */
-        Execution(final Cycle cycle, final Claim claim, final SchedulerPool pool, final @Nullable CompletionGroup group, final long renewAfter) {
+        Execution(final Cycle cycle, final Claim claim, final SchedulerPool.Selection selection, final @Nullable CompletionGroup group, final long renewAfter) {
             this.validateAfter = renewAfter;
             this.renewAfter = renewAfter;
             this.cycle = cycle;
+            final var pool = selection.pool();
             scheduled = pool.scheduler() == null ? null : new ScheduledInvocation(registry, claim, pool.metrics(), () -> mayStart(claim));
-            thread = taskThreads.newThread(() -> run(this, claim, group, pool));
+            thread = taskThreads.newThread(() -> run(this, claim, group, selection));
         }
 
         // Include acquisition, dispatch and any time spent queued in the host scheduler.
@@ -321,10 +322,10 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
         if (current != null || registry.names().isEmpty()) {
             return;
         }
-        final var pools = SchedulerPool.prepare(resolver, registry, store, metrics, properties.workers());
+        final var selections = SchedulerPool.prepare(resolver, registry, store, metrics, properties.workers());
         final var batchCompletions = store.prepareWorker();
         new RecurringTaskRegistrar(store, registry).registerAll();
-        final var cycle = new Cycle(batchCompletions, pools);
+        final var cycle = new Cycle(batchCompletions, selections);
         current = cycle;
         try {
             final var delay = TimeUnit.NANOSECONDS.convert(properties.startupDelay());
@@ -394,21 +395,21 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
     }
 
     /**
-     * Rotates across pools until one returns a page or all have been visited.
+     * Rotates across selections until one returns a page or all have been visited.
      *
      * @param cycle     lifecycle that owns this work
      * @param available free worker slots
      * @return whether any claims were acquired
      */
     private boolean dispatchNext(final Cycle cycle, final int available) {
-        // Rotate even when one pool always has a backlog.
-        for (int i = 0; i < cycle.pools.size() && cycle.phase == Phase.RUNNING; i++) {
-            final var pool = cycle.pools.get(cycle.cursor);
-            cycle.cursor = (cycle.cursor + 1) % cycle.pools.size();
+        // Rotate even when one selection always has a backlog.
+        for (int i = 0; i < cycle.selections.size() && cycle.phase == Phase.RUNNING; i++) {
+            final var selection = cycle.selections.get(cycle.cursor);
+            cycle.cursor = (cycle.cursor + 1) % cycle.selections.size();
             final var renewAfter = System.nanoTime() + TimeUnit.NANOSECONDS.convert(properties.heartbeatInterval()) / 2;
-            final var claims = pool.acquire(store, worker, available);
+            final var claims = selection.acquire(store, worker, Math.min(available, properties.batchSize()));
             if (!claims.isEmpty()) {
-                dispatch(cycle, pool, claims, renewAfter);
+                dispatch(cycle, selection, claims, renewAfter);
                 return true;
             }
         }
@@ -419,23 +420,29 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
      * Dispatches a page and releases any tail that shutdown or thread startup prevented from running.
      *
      * @param cycle      lifecycle that owns this work
-     * @param pool       destination scheduler and its admission limits
+     * @param selection  task group and its scheduler capacity
      * @param claims     attempts from one acquisition
      * @param renewAfter first lease check deadline in monotonic nanoseconds
      */
-    private void dispatch(final Cycle cycle, final SchedulerPool pool, final List<Claim> claims, final long renewAfter) {
-        final var group = cycle.batchCompletions && claims.size() > 1 ? new CompletionGroup(claims.size()) : null;
+    private void dispatch(final Cycle cycle, final SchedulerPool.Selection selection, final List<Claim> claims, final long renewAfter) {
         int started = 0;
         try {
+            final var group = cycle.batchCompletions && claims.size() > 1 ? new CompletionGroup(claims.size()) : null;
             for (final var claim : claims) {
-                if (!startClaim(cycle, pool, claim, group, renewAfter)) {
+                if (!startClaim(cycle, selection, claim, group, renewAfter)) {
                     return;
                 }
                 started++;
             }
         } finally {
-            for (final var unstarted : claims.subList(started, claims.size())) {
-                guarded(() -> store.releaseUnstarted(unstarted));
+            if (started < claims.size()) {
+                try {
+                    for (final var unstarted : claims.subList(started, claims.size())) {
+                        guarded(() -> store.releaseUnstarted(unstarted));
+                    }
+                } finally {
+                    selection.released(claims.size() - started);
+                }
             }
         }
     }
@@ -443,27 +450,31 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
     // Admission and stop share the same lock so shutdown sees every started handler.
 
     /**
-     * Serializes admission with shutdown and restores capacity if thread startup fails.
+     * Serializes admission with shutdown. Dispatch owns the slot until the thread starts.
      *
      * @param cycle      lifecycle that owns this work
-     * @param pool       destination scheduler and its admission limits
+     * @param selection  task group and its scheduler capacity
      * @param claim      attempt identified by its key and ownership token
      * @param group      shared success batch, or {@code null} for individual completion
      * @param renewAfter first lease check deadline in monotonic nanoseconds
      * @return whether the attempt was admitted
      */
-    private synchronized boolean startClaim(final Cycle cycle, final SchedulerPool pool, final Claim claim, final @Nullable CompletionGroup group, final long renewAfter) {
+    private synchronized boolean startClaim(
+            final Cycle cycle,
+            final SchedulerPool.Selection selection,
+            final Claim claim,
+            final @Nullable CompletionGroup group,
+            final long renewAfter
+    ) {
         if (cycle.phase != Phase.RUNNING) {
             return false;
         }
-        final var execution = new Execution(cycle, claim, pool, group, renewAfter);
-        pool.admitted();
+        final var execution = new Execution(cycle, claim, selection, group, renewAfter);
         active.put(claim, execution);
         try {
             execution.thread.start();
             return true;
         } catch (final RuntimeException | Error failure) {
-            pool.released();
             active.remove(claim);
             throw failure;
         }
@@ -502,18 +513,18 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
      * @param execution local state of the admitted attempt
      * @param claim     attempt identified by its key and ownership token
      * @param group     shared success batch, or {@code null} for individual completion
-     * @param pool      destination scheduler and its admission limits
+     * @param selection task group and its scheduler capacity
      */
-    private void run(final Execution execution, final Claim claim, final @Nullable CompletionGroup group, final SchedulerPool pool) {
+    private void run(final Execution execution, final Claim claim, final @Nullable CompletionGroup group, final SchedulerPool.Selection selection) {
         try {
-            final var attempt = invoke(execution, claim, pool);
+            final var attempt = invoke(execution, claim, selection.pool());
             execution.handlerFinished();
             if (execution.contextClosedByHandler) {
                 // An inline context.close() has already destroyed the transaction infrastructure.
                 return;
             }
             if (attempt == Attempt.NOT_STARTED) {
-                pool.backoff(properties);
+                selection.pool().backoff(properties);
                 guarded(() -> store.releaseUnstarted(claim));
                 return;
             }
@@ -525,7 +536,7 @@ public final class TaskWorker implements SmartLifecycle, ApplicationListener<Con
         } catch (final RuntimeException failure) {
             LOG.error("Could not confirm completion for {} ({})", claim.key().name(), failure.getClass().getName());
         } finally {
-            pool.released();
+            selection.released(1);
             active.remove(claim);
             signal.wake();
         }

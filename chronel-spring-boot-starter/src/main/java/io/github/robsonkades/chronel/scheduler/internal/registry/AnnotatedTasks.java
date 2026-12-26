@@ -90,13 +90,13 @@ final class AnnotatedTasks {
     }
 
     /**
-     * Scans target methods and associates explicit scheduler selectors with their task names.
+     * Scans target methods and associates execution settings with their task names.
      *
      * @param beans      application bean factory
-     * @param schedulers destination for nonempty scheduler qualifiers
+     * @param routes     destination for explicit routing and concurrency settings
      * @return definitions backed by managed singleton instances
      */
-    List<Task> discover(final ConfigurableListableBeanFactory beans, final Map<String, String> schedulers) {
+    List<Task> discover(final ConfigurableListableBeanFactory beans, final Map<String, TaskRegistry.Route> routes) {
         final var definitions = new ArrayList<Task>();
         for (final var name : beans.getSingletonNames()) {
             final var bean = beans.getSingleton(name);
@@ -109,8 +109,9 @@ final class AnnotatedTasks {
                 definitions.add(task);
                 final var typed = method.getAnnotation(ChronelTask.class);
                 final var qualifier = resolve(typed != null ? typed.scheduler() : method.getAnnotation(ChronelScheduled.class).scheduler());
-                if (!qualifier.isEmpty()) {
-                    schedulers.put(task.name(), qualifier);
+                final var limit = typed == null ? 0 : typed.maxConcurrency();
+                if (!qualifier.isEmpty() || limit != 0) {
+                    routes.put(task.name(), new TaskRegistry.Route(qualifier, limit));
                 }
             }
         }
@@ -134,6 +135,9 @@ final class AnnotatedTasks {
         }
         final var target = invocableMethod(bean, method);
         if (typed != null) {
+            if (typed.maxConcurrency() < 0) {
+                throw new InvalidTaskDefinitionException("maxConcurrency must be non-negative on " + method);
+            }
             return new Task.OneTime<>(resolve(typed.value()), inputType(method), value -> ReflectionUtils.invokeMethod(target, bean, value));
         }
         if (method.getParameterCount() != 0) {

@@ -109,6 +109,19 @@ class AnnotatedTasksTest {
         assertThat(registry.names()).containsExactlyInAnyOrder("deliver", "month-end", "Jobs.report", "cleanup");
     }
 
+    @DisplayName("Rejects a negative concurrency limit during task discovery")
+    @Test
+    void rejectsNegativeConcurrency(@Autowired final Environment environment, @Autowired final ObjectMapper mapper) {
+        final var beans = new DefaultListableBeanFactory();
+        beans.registerSingleton("jobs", new Object() {
+            @ChronelTask(value = "extract", maxConcurrency = -1)
+            public void extract(final Message message) {
+            }
+        });
+        final var registry = new TaskRegistry(beans, environment, mapper);
+        assertThatThrownBy(registry::afterSingletonsInstantiated).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("maxConcurrency");
+    }
+
     @DisplayName("Delivers accented text within a Spring transaction")
     @Test
     void typedMessageUsesTransactionalProxy(@Autowired final ChronelScheduler scheduler, @Autowired final Jobs jobs, @Autowired final JdbcTemplate jdbc) throws Exception {

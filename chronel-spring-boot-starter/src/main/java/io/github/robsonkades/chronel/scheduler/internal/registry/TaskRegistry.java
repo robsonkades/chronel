@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -94,8 +95,8 @@ public final class TaskRegistry implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         final var tasks = new ArrayList<>(beans.getBeansOfType(Task.class).values());
-        final var qualifiers = new HashMap<String, String>();
-        tasks.addAll(new AnnotatedTasks(environment).discover(beans, qualifiers));
+        final var routes = new HashMap<String, Route>();
+        tasks.addAll(new AnnotatedTasks(environment).discover(beans, routes));
         final var byName = new HashMap<String, Task>();
         final var byInput = new HashMap<Class<?>, List<Task.OneTime<?>>>();
         for (final var task : tasks) {
@@ -108,7 +109,7 @@ public final class TaskRegistry implements SmartInitializingSingleton {
             }
         }
         byInput.replaceAll((_, handlers) -> List.copyOf(handlers));
-        index = new Index(Map.copyOf(byName), Map.copyOf(byInput), Map.copyOf(qualifiers));
+        index = new Index(Map.copyOf(byName), Map.copyOf(byInput), Map.copyOf(routes));
     }
 
     /**
@@ -136,13 +137,35 @@ public final class TaskRegistry implements SmartInitializingSingleton {
     }
 
     /**
-     * Looks up an explicit routing selector for an annotated handler.
+     * Looks up the local execution settings for a handler.
      *
      * @param name registered definition name
-     * @return the selector or an empty string for default routing
+     * @return the configured route or the default for unqualified, unlimited tasks
      */
-    public String scheduler(final String name) {
-        return definitions().schedulers().getOrDefault(name, "");
+    public Route route(final String name) {
+        return definitions().routes().getOrDefault(name, Route.DEFAULT);
+    }
+
+    /**
+     * A task's destination and its optional admission budget. Every worker using
+     * this registry sees the same permits, including after a worker restart.
+     *
+     * @param scheduler Spring selector or an empty string for default routing
+     * @param slots     permits for this task name, absent when unrestricted
+     */
+    public record Route(String scheduler, @Nullable Semaphore slots) {
+        /** Shared route for task beans and methods without explicit settings. */
+        private static final Route DEFAULT = new Route("", null);
+
+        /**
+         * Allocates one budget at discovery time for each limited task.
+         *
+         * @param scheduler      resolved scheduler selector
+         * @param maxConcurrency validated per-context limit, zero when unrestricted
+         */
+        Route(final String scheduler, final int maxConcurrency) {
+            this(scheduler, maxConcurrency == 0 ? null : new Semaphore(maxConcurrency));
+        }
     }
 
     /**
@@ -254,8 +277,8 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      *
      * @param byName     unique definitions keyed by persistent name
      * @param byInput    all typed definitions grouped by exact runtime class
-     * @param schedulers explicit scheduler qualifiers keyed by definition name
+     * @param routes     local execution settings keyed by definition name
      */
-    private record Index(Map<String, Task> byName, Map<Class<?>, List<Task.OneTime<?>>> byInput, Map<String, String> schedulers) {
+    private record Index(Map<String, Task> byName, Map<Class<?>, List<Task.OneTime<?>>> byInput, Map<String, Route> routes) {
     }
 }

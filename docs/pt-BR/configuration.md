@@ -7,7 +7,7 @@
 | `chronel.enabled`                           | `true`    | Ativa o starter                                                                                                              |
 | `chronel.worker-enabled`                    | `true`    | Inicia o worker e registra recorrências. Desative para um produtor sem worker                                                |
 | `chronel.startup-delay`                     | `0s`      | Espera antes das consultas e da recuperação. Aceita durações não negativas, como `500ms` ou `10s`                            |
-| `chronel.workers`                           | `4`       | Limite de handlers ativos por instância                                                                                      |
+| `chronel.workers`                           | `4`       | Limite de reservas por worker                                                                                                |
 | `chronel.payload.max-chars`                 | `1048576` | Limite positivo em unidades UTF-16 do JSON serializado, verificado na escrita e na leitura                                   |
 | `chronel.batch-size`                        | `4`       | Máximo de reservas por transação de aquisição                                                                                |
 | `chronel.batch-completions`                 | `false`   | Agrupa confirmações de sucesso no PostgreSQL, no SQL Server e em `mysql-striped`                                             |
@@ -66,7 +66,7 @@ depois.
 Sincronize os relógios da aplicação e do banco para medir atrasos. Atrasos negativos são registrados como zero.
 
 A disponibilidade do pool é uma estimativa. Executores compartilhados podem atender outros trabalhos.
-`chronel.workers` limita as reservas simultâneas de todos os pools da instância.
+`chronel.workers` limita as reservas simultâneas de todos os pools de cada worker.
 A consulta de aquisição lê o horário da tarefa e a contagem de falhas a cada reserva.
 
 Os três últimos indicadores exigem `chronel.metrics.database.enabled=true`.
