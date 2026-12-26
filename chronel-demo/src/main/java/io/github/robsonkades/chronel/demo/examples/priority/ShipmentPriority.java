@@ -2,6 +2,7 @@ package io.github.robsonkades.chronel.demo.examples.priority;
 
 import java.time.Instant;
 
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,7 @@ import io.github.robsonkades.chronel.scheduler.Task;
 /** Demonstrates priority as a tie-breaker for two shipments due at the same instant. */
 @Configuration(proxyBeanMethods = false)
 @Profile("priority")
+@RegisterReflectionForBinding(ShipmentPriority.Shipment.class)
 class ShipmentPriority {
     /** Groups the shipment handler and its startup submissions. */
     ShipmentPriority() {

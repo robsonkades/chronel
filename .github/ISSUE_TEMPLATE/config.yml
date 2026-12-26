@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/robsonkades/chronel/blob/main/CONTRIBUTING.md#private-reports
+    about: Contact the maintainer before disclosing security details publicly.
+  - name: Report a conduct concern
+    url: https://github.com/robsonkades/chronel/blob/main/CODE_OF_CONDUCT.md#reporting-a-concern
+    about: Find the private reporting instructions and the independent GitHub reporting channel.
+  - name: Chronel documentation
+    url: https://github.com/robsonkades/chronel/blob/main/docs/README.md
+    about: Browse setup instructions, examples and troubleshooting in English or Brazilian Portuguese.

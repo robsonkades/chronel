@@ -9,6 +9,9 @@ import java.util.concurrent.TimeUnit;
 import example.HostApplication;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.annotation.ReflectiveRuntimeHintsRegistrar;
+import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -87,6 +90,18 @@ class AnnotatedTasksTest {
         Jobs jobs() {
             return new Jobs();
         }
+    }
+
+    @DisplayName("Registers the handler and the payload constructor and accessor for native images")
+    @Test
+    void registersNativeTaskHints() throws NoSuchMethodException {
+        final var hints = new RuntimeHints();
+        new ReflectiveRuntimeHintsRegistrar().registerRuntimeHints(hints, Jobs.class);
+
+        final var reflection = RuntimeHintsPredicates.reflection();
+        assertThat(hints).matches(reflection.onMethodInvocation(Jobs.class, "deliver"));
+        assertThat(hints).matches(reflection.onConstructorInvocation(Message.class.getDeclaredConstructor(String.class)));
+        assertThat(hints).matches(reflection.onMethodInvocation(Message.class, "text"));
     }
 
     @DisplayName("Exposes task names only after discovery finishes")

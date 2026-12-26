@@ -1,31 +1,31 @@
 -- Sample ledger. All amounts are in BRL.
-create table demo_invoice (
-    number bigint primary key,
-    customer_id bigint not null,
-    issued_on date not null,
-    amount decimal(12, 2) not null,
-    paid decimal(12, 2) not null
+CREATE TABLE demo_invoice (
+    number      BIGINT PRIMARY KEY,
+    customer_id BIGINT NOT NULL,
+    issued_on   DATE NOT NULL,
+    amount      DECIMAL(12, 2) NOT NULL,
+    paid        DECIMAL(12, 2) NOT NULL
 );
 
-insert into demo_invoice (number, customer_id, issued_on, amount, paid) values
-    (1001, 123, date '2025-01-15', 120.00, 120.00),
-    (1002, 456, date '2025-03-20', 250.00, 200.00),
-    (1003, 789, date '2025-05-08',  89.90,  89.90),
-    (1004, 123, date '2025-07-10', 175.50,   0.00),
-    (1005, 456, date '2025-10-21',  49.90,  49.90);
+INSERT INTO demo_invoice (number, customer_id, issued_on, amount, paid) VALUES
+    (1001, 123, DATE '2025-01-15', 120.00, 120.00),
+    (1002, 456, DATE '2025-03-20', 250.00, 200.00),
+    (1003, 789, DATE '2025-05-08',  89.90,  89.90),
+    (1004, 123, DATE '2025-07-10', 175.50,   0.00),
+    (1005, 456, DATE '2025-10-21',  49.90,  49.90);
 
-create table demo_delivery (
-    id varchar(64) primary key,
-    access_key varchar(64) not null unique,
-    invoice_number bigint not null references demo_invoice(number),
-    delivered_at timestamp with time zone
+CREATE TABLE demo_delivery (
+    id             VARCHAR(64) PRIMARY KEY,
+    access_key     VARCHAR(64) NOT NULL UNIQUE,
+    invoice_number BIGINT NOT NULL REFERENCES demo_invoice(number),
+    delivered_at   TIMESTAMP WITH TIME ZONE
 );
 
-create table demo_seat (
-    seat varchar(4) primary key,
-    hold_id uuid,
-    expires_at timestamp with time zone,
-    confirmed boolean not null default false
+CREATE TABLE demo_seat (
+    seat       VARCHAR(4) PRIMARY KEY,
+    hold_id    UUID,
+    expires_at TIMESTAMP WITH TIME ZONE,
+    confirmed  BOOLEAN NOT NULL DEFAULT FALSE
 );
 
-insert into demo_seat (seat) values ('A1'), ('A2'), ('A3');
+INSERT INTO demo_seat (seat) VALUES ('A1'), ('A2'), ('A3');

@@ -13,6 +13,8 @@ $jar = '.\chronel-demo\target\chronel-demo-0.1.0-SNAPSHOT.jar'
 java -jar $jar --server.address=127.0.0.1
 ```
 
+To build a standalone executable, follow the [GraalVM Native Image guide](../docs/en/development.md#graalvm-native-image). The Spring profile named `native` selects a JDK scheduler and is independent of the Maven build profile.
+
 ## Find a feature
 
 | Package | API | Profile to run | What to observe |

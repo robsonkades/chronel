@@ -1,0 +1,24 @@
+name: Documentation issue
+description: Flag a missing step, incorrect example or translation problem.
+labels: ["documentation"]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Page, section or example
+      description: Link the page or name the guide and language you were reading.
+      placeholder: docs/pt-BR/installation.md
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What was unclear or incorrect?
+      description: If you tried an example, include the step where you got stuck. Remove sensitive details.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction
+      description: A short explanation or working example is enough.

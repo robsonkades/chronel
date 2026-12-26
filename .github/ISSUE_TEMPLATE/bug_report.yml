@@ -1,0 +1,56 @@
+name: Bug report
+description: Report behavior you can reproduce in Chronel.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [existing issues](https://github.com/robsonkades/chronel/issues) first. For suspected vulnerabilities, use [private reporting](https://github.com/robsonkades/chronel/blob/main/CONTRIBUTING.md#private-reports).
+        Replace credentials, customer identifiers and production payloads with sample data.
+  - type: input
+    id: version
+    attributes:
+      label: Chronel version
+      description: For a snapshot, include the build timestamp or commit if available.
+      placeholder: "0.1.0-SNAPSHOT"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce it?
+      description: Include the smallest example, configuration and steps that trigger the problem.
+      placeholder: |
+        1. Start two workers against the same queue.
+        2. Schedule one invoice and stop the first worker during delivery.
+        3. Wait for the lease to expire and check the second worker.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include how often it happens and any relevant error message.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Share the details that apply. For cron issues, include the expression, time zone and starting instant.
+      placeholder: |
+        Java and Spring Boot versions, JVM or native image
+        Database and driver versions, queue layout, number of workers
+        Operating system and relevant chronel.* settings
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Include only the sanitized lines needed to diagnose the problem.
+      render: text

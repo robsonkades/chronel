@@ -49,3 +49,7 @@ Start with the [production checklist](docs/en/production-guide.md) before deploy
 - [chronel-spring-boot-starter](chronel-spring-boot-starter) provides Spring Boot auto-configuration, the scheduling API, JDBC persistence and workers.
 - [chronel-cron](chronel-cron) parses cron expressions with seconds in the first field. See [NOTICE](NOTICE) for attribution.
 - [chronel-demo](chronel-demo/README.md) demonstrates invoice scheduling and per-customer controls.
+
+## Contributing
+
+Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md), or [open an issue](https://github.com/robsonkades/chronel/issues/new/choose). For suspected vulnerabilities, follow the [private reporting instructions](CONTRIBUTING.md#private-reports).

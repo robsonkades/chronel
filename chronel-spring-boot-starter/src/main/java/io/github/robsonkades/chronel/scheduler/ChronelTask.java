@@ -8,6 +8,8 @@ import java.lang.annotation.Target;
 
 import org.springframework.aot.hint.annotation.Reflective;
 
+import io.github.robsonkades.chronel.scheduler.internal.registry.TaskReflectiveProcessor;
+
 /**
  * Registers a synchronous payload handler on a Spring singleton. The method must be
  * invocable through the bean, return {@code void} and take one concrete reference type.
@@ -22,7 +24,11 @@ import org.springframework.aot.hint.annotation.Reflective;
  *
  * <p>Choose a stable name unique across all task beans and annotated methods.
  * The worker uses this name to find the input class for stored JSON. The
- * following example assumes a scheduler bean named or qualified {@code billing}.
+ * Spring AOT processor registers the method and its payload for reflection
+ * in native images. For programmatic {@link Task.OneTime} beans, register
+ * the input class with {@link org.springframework.aot.hint.annotation.RegisterReflectionForBinding}.
+ *
+ * <p>The following example assumes a scheduler bean named or qualified {@code billing}.
  * <p>
  * {@snippet :
  * @ChronelTask(value = "send-invoice", scheduler = "billing")
@@ -37,7 +43,7 @@ import org.springframework.aot.hint.annotation.Reflective;
 @Documented
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-@Reflective
+@Reflective(TaskReflectiveProcessor.class)
 public @interface ChronelTask {
     /**
      * Names the handler used to decode and execute stored payloads.

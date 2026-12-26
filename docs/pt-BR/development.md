@@ -2,6 +2,23 @@
 
 [Documentação](README.md) · [English](../en/development.md)
 
+## GraalVM Native Image
+
+Use o GraalVM para JDK 25 com Native Image e um compilador C/C++. No Windows, aponte `JAVA_HOME` para o GraalVM, inclua o diretório `bin` no `PATH` e instale as ferramentas de C++ do Visual Studio com o Windows SDK. Na raiz do repositório, execute os comandos abaixo.
+
+```powershell
+.\mvnw.cmd -Pnative "-DquickBuild=true" -pl chronel-demo -am clean package
+.\chronel-demo\target\chronel-demo.exe --server.address=127.0.0.1 --server.port=18080
+```
+
+No Linux ou macOS, use `./mvnw -Pnative -DquickBuild=true -pl chronel-demo -am clean package` e execute `./chronel-demo/target/chronel-demo` com os mesmos argumentos. Mantenha as bibliotecas geradas junto ao executável. Para otimizar o binário, remova `-DquickBuild=true`.
+
+O perfil Maven `-Pnative` executa o [processamento AOT do Spring](https://docs.spring.io/spring-boot/maven-plugin/aot.html) e compila a demo. O Spring seleciona os beans durante a compilação. O perfil padrão do Spring é `pools`. Para incluir outros exemplos, defina `SPRING_PROFILES_ACTIVE` antes de compilar e use os mesmos perfis ao iniciar a aplicação. O perfil Spring `native` seleciona um executor do JDK e não compila um executável.
+
+Confira `GET /actuator/health`, envie `POST /invoices/1001/send` e use o ID retornado em `GET /deliveries/{id}` até que `deliveredAt` esteja preenchido. Assim você verifica a conversão do JSON e a execução da tarefa no H2.
+
+O Chronel registra os tipos de entrada de métodos com `@ChronelTask` durante o processamento AOT. Para beans `Task.OneTime` criados por código, adicione `@RegisterReflectionForBinding(SeuPayload.class)` à classe de configuração, como em [AccountTasks](../../chronel-demo/src/main/java/io/github/robsonkades/chronel/demo/examples/taskbeans/AccountTasks.java).
+
 ## Documentação da API
 
 Na raiz do repositório, use o JDK 25 para gerar o Javadoc em inglês e verificar os avisos.

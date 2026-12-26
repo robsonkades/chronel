@@ -3,6 +3,7 @@ package io.github.robsonkades.chronel.demo.examples.taskbeans;
 import java.time.Duration;
 import java.time.Instant;
 
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,7 @@ import io.github.robsonkades.chronel.scheduler.Task;
 /** Demonstrates explicit task selection when two registered beans accept the same input class. */
 @Configuration(proxyBeanMethods = false)
 @Profile("beans")
+@RegisterReflectionForBinding(AccountTasks.Account.class)
 class AccountTasks {
     /** Groups the task definitions for the beans profile. */
     AccountTasks() {

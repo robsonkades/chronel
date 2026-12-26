@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose a change to Chronel and explain who would benefit.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [existing requests](https://github.com/robsonkades/chronel/issues?q=is%3Aissue%20label%3Aenhancement) for similar ideas. Use fictional data in your examples.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a concrete use case and where the current behavior gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like?
+      description: Give an example of the behavior you would like to see. A proposed API is optional.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: What have you tried, and what limitations remain?
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility considerations
+      description: Mention any effects you anticipate on existing schedules, stored tasks, databases or application upgrades.
