@@ -140,22 +140,43 @@ read. The polling interval and wakeup after a local commit are unchanged.
 Size the concurrency limit for the time each handler takes and the connections available to it.
 The [benchmarks](benchmarks.md) show MySQL results with and without binary logging.
 
+## Many static recurrences
+
+The original striped installers derive the lane from the ID. All keys with ID `recurring` share one lane.
+For a **new queue** with many static recurrences due together, compare the ordinary layout with the
+alternative [MySQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql-static-striped.sql) and
+[SQL Server](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver-static-striped.sql) installers.
+Choose one installer and use the database's existing striped acquisition mode. The alternative combines
+name and ID for `recurring` and preserves the original placement of all other IDs. Logical keys stay the same.
+
+The current worker carries the acquired lane through writes and supports both layouts. **Older workers are
+incompatible with the alternative installers.** These scripts do not migrate data. Keep the original schema
+during rolling upgrades or if you need to roll back the worker. Spreading a few rows across many lanes reduces
+the batch per acquisition. Prefer the ordinary layout for large sparse queues.
+
+On SQL Server with combined grants, an empty page with a limit above one reduces the next probe to one token.
+Partial pages adjust the estimate to twice the result size. A full page restores normal capacity.
+The first batch after an idle period may need an extra request.
+
 ## PostgreSQL, SQL Server and MySQL completion batches
 
 For short idempotent handlers, test `chronel.batch-completions=true` together with
 `chronel.batch-size` greater than one. The first successful handler waits up to 2 ms
 for others from the same acquisition. Late arrivals can form another group.
-The starter keeps each slot active through commit and renews leases as usual.
-Failures use individual transactions. MySQL supports grouped completion only
+The worker keeps renewing leases through the transaction. Once the last participant
+has processed the commit or rollback, the worker releases the batch's slots together
+and wakes the poller once. Each batch releases its slots independently of slower
+handlers from the same acquisition. Polling incurs no additional coalescing delay.
+Handler failures use individual transactions. MySQL supports grouped completion only
 with `mysql-striped`, using `JSON_TABLE` with up to 512 keys and tokens per
 statement. H2 uses an individual transaction for each completion.
 
 Each group locks rows in key order, checks the token and lease against server time
 after locking, then deletes successful one-time rows and rearms recurring rows.
-Stale claims are excluded. A database error or an exception from a schedule can
-roll back the **whole group's** completion transaction. The handlers may already
-have performed external work. The normal recovery policy applies to those rows.
-Use pure, fast schedule functions. They can run on another handler's thread.
+Stale claims are excluded. The worker acknowledges custom schedules individually. If a stored schedule
+is invalid or fails to advance, only that claim remains for expiry recovery. A persistence failure can
+still roll back the **whole group**. The handlers may already have performed external work.
+Normal recovery applies to those rows.
 Leave grouping off for handlers that need independent completion transactions.
 
 On SQL Server the gateway sorts the ASCII keys before locking them and sends
@@ -164,7 +185,7 @@ up to 128 rows per statement with `auto`, 256 with `sqlserver-output` or
 the transaction. The worker checks active claims twice per heartbeat interval.
 A new claim becomes eligible for renewal after half an interval measured from
 the start of acquisition. This avoids renewing large groups of recently
-admitted jobs about to finish. Recovery still runs once per interval.
+admitted jobs about to finish. Each recovery scan can commit multiple independent pages.
 Set `chronel.batch-completions=false` to restore individual completion transactions.
 
 The current PostgreSQL installer indexes heartbeats for picked rows only.

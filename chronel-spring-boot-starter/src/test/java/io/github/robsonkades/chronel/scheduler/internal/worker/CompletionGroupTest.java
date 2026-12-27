@@ -28,6 +28,19 @@ class CompletionGroupTest {
     private final Claim late = new Claim(new TaskKey("invoice", "order-43"), UUID.randomUUID(), "{\"number\":43}");
     private final TaskStore store = mock(TaskStore.class);
 
+    @Test
+    void onlyTheLastParticipantReleasesTheWholeBatchIncludingUnconfirmedTokens() {
+        final var group = new CompletionGroup(2);
+        final var batch = group.join(first);
+        assertThat(group.join(late)).isSameAs(batch);
+        when(store.completeBatch(List.of(first, late))).thenReturn(Set.of(first.token()));
+
+        assertThat(batch.complete(store, first)).isTrue();
+        assertThat(batch.leave()).isEmpty();
+        assertThat(batch.complete(store, late)).isFalse();
+        assertThat(batch.leave()).containsExactly(first, late);
+    }
+
     @DisplayName("Accepts only valid tokens when another handler finishes during a commit")
     @Test
     void aSlowHandlerCanFinishDuringAnEarlierCommitAndOnlyLiveTokensSucceed() throws InterruptedException, ExecutionException, TimeoutException {
@@ -46,10 +59,10 @@ class CompletionGroupTest {
             return Set.of();
         });
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            final var initial = pool.submit(() -> group.complete(store, first));
+            final var initial = pool.submit(() -> group.join(first).complete(store, first));
             try {
                 assertThat(committing.await(5, TimeUnit.SECONDS)).isTrue();
-                assertThat(pool.submit(() -> group.complete(store, late)).get(5, TimeUnit.SECONDS)).isFalse();
+                assertThat(pool.submit(() -> group.join(late).complete(store, late)).get(5, TimeUnit.SECONDS)).isFalse();
                 assertThat(initial.isDone()).isFalse();
             } finally {
                 release.countDown();
@@ -62,8 +75,12 @@ class CompletionGroupTest {
     @Test
     void aRolledBackBatchDoesNotReportSuccessOrPoisonALaterCommit() {
         final var group = new CompletionGroup(2);
-        when(store.completeBatch(anyList())).thenThrow(new IllegalStateException("rollback")).thenReturn(Set.of(late.token()));
-        assertThatThrownBy(() -> group.complete(store, first)).isInstanceOf(IllegalStateException.class).hasMessage("rollback");
-        assertThat(group.complete(store, late)).isTrue();
+        when(store.completeBatch(anyList()))
+                .thenThrow(new IllegalStateException("rollback"))
+                .thenReturn(Set.of(late.token()));
+        assertThatThrownBy(() -> group.join(first).complete(store, first))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("rollback");
+        assertThat(group.join(late).complete(store, late)).isTrue();
     }
 }

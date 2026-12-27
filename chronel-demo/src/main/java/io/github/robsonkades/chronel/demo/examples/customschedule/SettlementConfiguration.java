@@ -40,7 +40,7 @@ class SettlementConfiguration {
         JobLog.info("Next settlement " + rule.next(now, now).atZone(zone));
         return new Task.Recurring(
                 "settlement", rule, () -> {
-            final var total = database.sql("select sum(paid) from demo_invoice").query(BigDecimal.class).single();
+            final var total = database.sql("SELECT SUM(paid) FROM demo_invoice").query(BigDecimal.class).single();
             JobLog.info("Settlement total BRL " + total);
         }
         );

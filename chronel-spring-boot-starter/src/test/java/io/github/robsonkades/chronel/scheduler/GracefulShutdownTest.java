@@ -102,8 +102,16 @@ class GracefulShutdownTest {
                 jobs.finish.countDown();
             }
             closed.get(5, TimeUnit.SECONDS);
-            assertThat(db.queryForObject("select count(*) from chronel_task where task_id=?", Integer.class, active.id())).isZero();
-            assertThat(db.queryForObject("select count(*) from chronel_task where task_id=? and not picked" + " and version=0", Integer.class, pending.id())).isOne();
+            assertThat(db.queryForObject(
+                    "select count(*) from chronel_task where task_id=?",
+                    Integer.class,
+                    active.id()
+            )).isZero();
+            assertThat(db.queryForObject(
+                    "select count(*) from chronel_task where task_id=? and not picked" + " and version=0",
+                    Integer.class,
+                    pending.id()
+            )).isOne();
         }
     }
 
@@ -114,7 +122,10 @@ class GracefulShutdownTest {
         final CountDownLatch destroyed = new CountDownLatch(1);
 
         @Bean
-        Task.OneTime<Work> closeFromHandler(final ChronelShutdown shutdown, final ConfigurableApplicationContext context) {
+        Task.OneTime<Work> closeFromHandler(
+                final ChronelShutdown shutdown,
+                final ConfigurableApplicationContext context
+        ) {
             return new Task.OneTime<>(
                     "close", Work.class, job -> {
                 if (!proceed.await(5, TimeUnit.SECONDS)) {
@@ -170,8 +181,16 @@ class GracefulShutdownTest {
             assertThat(jobs.returned.await(5, TimeUnit.SECONDS)).isTrue();
             assertThat(jobs.destroyed.await(5, TimeUnit.SECONDS)).isTrue();
             final var db = new JdbcTemplate(new DriverManagerDataSource(url, "sa", ""));
-            assertThat(db.queryForObject("select count(*) from chronel_task where task_id=?", Integer.class, first.id())).isZero();
-            assertThat(db.queryForObject("select count(*) from chronel_task where task_id=? and version=0", Integer.class, pending.id())).isOne();
+            assertThat(db.queryForObject(
+                    "select count(*) from chronel_task where task_id=?",
+                    Integer.class,
+                    first.id()
+            )).isZero();
+            assertThat(db.queryForObject(
+                    "select count(*) from chronel_task where task_id=? and version=0",
+                    Integer.class,
+                    pending.id()
+            )).isOne();
         }
     }
 
@@ -191,13 +210,20 @@ class GracefulShutdownTest {
         jobs.proceed.countDown();
         assertThat(jobs.returned.await(5, TimeUnit.SECONDS)).isTrue();
         final var db = new JdbcTemplate(new DriverManagerDataSource(url, "sa", ""));
-        assertThat(db.queryForObject("select count(*) from chronel_task where task_id=? and picked", Integer.class, key.id())).isOne();
+        assertThat(db.queryForObject(
+                "select count(*) from chronel_task where task_id=? and picked",
+                Integer.class,
+                key.id()
+        )).isOne();
     }
 
     private void awaitTwoRenewals(final JdbcTemplate db, final TaskKey key) {
         final var query = "select version from chronel_task where task_id=? and picked";
         final var version = db.queryForObject(query, Long.class, key.id());
         assertThat(version).isNotNull();
-        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(db.queryForObject(query, Long.class, key.id())).isGreaterThanOrEqualTo(version + 2));
+        await()
+                .atMost(Duration.ofSeconds(3))
+                .untilAsserted(() -> assertThat(db.queryForObject(query, Long.class, key.id())).isGreaterThanOrEqualTo(
+                        version + 2));
     }
 }

@@ -36,7 +36,9 @@ class RegistryGatewayTest {
         final var tx = new TransactionTemplate(new DataSourceTransactionManager(business));
         tx.executeWithoutResult(status -> {
             queue.queryForObject("select 1", Integer.class);
-            assertThatThrownBy(() -> TaskJdbc.requireTransaction(queue)).isInstanceOf(TaskTransactionException.class).hasMessageContaining("auto-commit");
+            assertThatThrownBy(() -> TaskJdbc.requireTransaction(queue))
+                    .isInstanceOf(TaskTransactionException.class)
+                    .hasMessageContaining("auto-commit");
         });
     }
 
@@ -47,7 +49,10 @@ class RegistryGatewayTest {
         final var schema = new ClassPathResource("io/github/robsonkades/chronel/scheduler/schema-h2.sql");
         new ResourceDatabasePopulator(schema).execute(ds);
         final var jdbc = new JdbcTemplate(ds);
-        assertThat(jdbc.queryForObject("select count(*) from information_schema.tables " + "where table_name = 'CHRONEL_REGISTRY'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from information_schema.tables " + "where table_name = 'CHRONEL_REGISTRY'",
+                Integer.class
+        )).isZero();
         final var registry = new ByteArrayResource("SET @chronel_acquisition = 'registry';".getBytes(StandardCharsets.UTF_8));
         new ResourceDatabasePopulator(registry, schema).execute(ds);
         final var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
@@ -74,11 +79,20 @@ class RegistryGatewayTest {
             final var cutoff = all.now().plusSeconds(1);
             assertThat(only.expired(cutoff, 2)).containsExactly(key);
             assertThat(all.expired(cutoff, 2)).containsExactly(upper, key);
-            jdbc.update("delete from chronel_registry where registry_id=? and task_name=?", Membership.of(Set.of("X", "x")).id(), "X");
+            jdbc.update(
+                    "delete from chronel_registry where registry_id=? and task_name=?",
+                    Membership.of(Set.of("X", "x")).id(),
+                    "X"
+            );
             assertThatThrownBy(all::prepareWorker).isInstanceOf(TaskRegistryException.class);
         });
-        assertThatThrownBy(() -> TaskGatewayFactory.create(jdbc, Set.of("x"), Acquisition.MYSQL_STRIPED)).isInstanceOf(ChronelConfigurationException.class);
-        assertThatThrownBy(() -> TaskGatewayFactory.create(jdbc, Set.of("x"), Acquisition.SQLSERVER_STRIPED)).isInstanceOf(ChronelConfigurationException.class);
+        assertThatThrownBy(() -> TaskGatewayFactory.create(jdbc, Set.of("x"), Acquisition.MYSQL_STRIPED)).isInstanceOf(
+                ChronelConfigurationException.class);
+        assertThatThrownBy(() -> TaskGatewayFactory.create(
+                jdbc,
+                Set.of("x"),
+                Acquisition.SQLSERVER_STRIPED
+        )).isInstanceOf(ChronelConfigurationException.class);
     }
 
     @DisplayName("Requires striped mode for MySQL batches and verifies claim ownership")
@@ -93,7 +107,11 @@ class RegistryGatewayTest {
         assertThat(MySqlQueries.TURN).contains("uuid_short() & 1023");
         for (int offset = 0; offset < 2; offset++) {
             final var phase = offset;
-            final var visited = java.util.stream.IntStream.range(0, 32).map(i -> MySqlTaskGateway.firstLane(i * 2 + phase)).distinct().count();
+            final var visited = java.util.stream.IntStream
+                    .range(0, 32)
+                    .map(i -> MySqlTaskGateway.firstLane(i * 2 + phase))
+                    .distinct()
+                    .count();
             assertThat(visited).isEqualTo(32);
         }
         assertThat(MySqlQueries.STRIPED_DUE).containsSubsequence(
@@ -106,7 +124,14 @@ class RegistryGatewayTest {
         );
         assertThat(MySqlQueries.GRANT).contains("t.last_heartbeat=utc_timestamp(6)", "t.version=t.version+1");
         for (final var sql : new String[]{MySqlQueries.LOCK, MySqlQueries.REARM, MySqlQueries.DELETE}) {
-            assertThat(sql).contains("json_table(?", "t.lane=(crc32(c.task_id) & 31)", "t.task_name=c.task_name", "t.task_id=c.task_id", "t.claim_token=uuid_to_bin(c.token)");
+            assertThat(sql).contains(
+                    "json_table(?",
+                    "lane int path '$[3]'",
+                    "t.lane=c.lane",
+                    "t.task_name=c.task_name",
+                    "t.task_id=c.task_id",
+                    "t.claim_token=uuid_to_bin(c.token)"
+            );
         }
     }
 
@@ -121,13 +146,20 @@ class RegistryGatewayTest {
                 "chronel_registry",
                 "order by execution_time,priority desc,task_name,task_id",
                 "@heartbeat datetimeoffset",
+                "inserted.consecutive_failures,@lane",
                 "t.version=d.version",
                 "t.lane=@lane",
                 "@@rowcount<>@expected"
         );
         assertThat(SqlServerQueries.registryGrant(false)).contains("chronel_registry").doesNotContain("@lane");
         for (final var sql : new String[]{SqlServerQueries.STRIPED_LOCK, SqlServerQueries.STRIPED_REARM, SqlServerQueries.STRIPED_DELETE}) {
-            assertThat(sql).contains("openjson(?)", "t.task_name=c.name", "t.task_id=c.id", "t.claim_token=c.token", "t.lane=c.lane");
+            assertThat(sql).contains(
+                    "openjson(?)",
+                    "t.task_name=c.name",
+                    "t.task_id=c.id",
+                    "t.claim_token=c.token",
+                    "t.lane=c.lane"
+            );
         }
     }
 }

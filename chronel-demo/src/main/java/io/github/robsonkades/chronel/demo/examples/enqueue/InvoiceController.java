@@ -21,17 +21,6 @@ import io.github.robsonkades.chronel.scheduler.TaskKey;
  */
 @RestController
 class InvoiceController {
-    /**
-     * Shows the invoice associated with a task and whether its handler has run.
-     *
-     * @param invoiceNumber number in the sample ledger
-     * @param customerId    owner of the invoice
-     * @param amount        invoice amount in BRL
-     * @param deliveredAt   first delivery time, or {@code null} while pending
-     */
-    record Delivery(long invoiceNumber, long customerId, BigDecimal amount, @Nullable Instant deliveredAt) {
-    }
-
     private final InvoiceDelivery delivery;
     private final JdbcClient database;
 
@@ -69,9 +58,20 @@ class InvoiceController {
     @GetMapping("/deliveries/{id}")
     Delivery find(@PathVariable final String id) {
         return database.sql("""
-                select d.invoice_number, i.customer_id, i.amount, d.delivered_at
-                from demo_delivery d join demo_invoice i on i.number = d.invoice_number
-                where d.id = ?
+                SELECT d.invoice_number, i.customer_id, i.amount, d.delivered_at
+                FROM demo_delivery d JOIN demo_invoice i ON i.number = d.invoice_number
+                WHERE d.id = ?
                 """).param(id).query(Delivery.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    /**
+     * Shows the invoice associated with a task and whether its handler has run.
+     *
+     * @param invoiceNumber number in the sample ledger
+     * @param customerId    owner of the invoice
+     * @param amount        invoice amount in BRL
+     * @param deliveredAt   first delivery time, or {@code null} while pending
+     */
+    record Delivery(long invoiceNumber, long customerId, BigDecimal amount, @Nullable Instant deliveredAt) {
     }
 }

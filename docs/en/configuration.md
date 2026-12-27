@@ -16,7 +16,12 @@
 | `chronel.heartbeat-interval`                | `10s`     | Delay between renewals and recovery scans                                                                                         |
 | `chronel.lease-duration`                    | `60s`     | Expiry threshold, at least two heartbeat intervals                                                                                |
 | `chronel.max-attempts`                      | `3`       | Total attempts including the first                                                                                                |
-| `chronel.retry-delay`                       | `30s`     | Fixed wait after a failed or expired attempt                                                                                      |
+| `chronel.retry-delay`                       | `30s`     | Minimum wait after a failed or expired attempt                                                                                      |
+| `chronel.renewal-concurrency`               | `4`       | Concurrent JDBC renewals across workers sharing the same task registry                                                            |
+| `chronel.recovery-batch-size`               | `32`      | Maximum candidates per recovery transaction                                                                                       |
+| `chronel.retry-jitter`                      | `0s`      | Maximum random delay added to a retry, in whole milliseconds                                                                      |
+| `chronel.execution-timeouts[name]`          | unlimited | Per-definition cooperative execution timeout. Minimum `1ms`                                                                       |
+| `chronel.payload.max-in-flight-chars`       | `0`       | Shared UTF-16 budget for reserved and active payloads. Zero disables this limit                                                   |
 | `chronel.metrics.enabled`                   | `true`    | Enable instrumentation when a Micrometer registry is available                                                                    |
 | `chronel.metrics.database.enabled`          | `false`   | Sample table-wide task counts in the background                                                                                   |
 | `chronel.metrics.database.refresh-interval` | `30s`     | Wait between samples, minimum `1ms`                                                                                               |
@@ -32,6 +37,26 @@ times and cannot wake this worker early. Other instances keep their own timers.
 Keep lease and retry settings consistent across nodes. Before production use, validate
 contention, timestamp precision and recovery on the intended database and test actual
 process failure under load.
+
+## Execution and recovery limits
+
+```properties
+chronel.execution-timeouts[invoice.send]=20s
+chronel.retry-jitter=2s
+chronel.payload.max-in-flight-chars=8388608
+```
+
+Use the exact task name in brackets. The timeout starts after ownership verification and includes decoding.
+The worker requests interruption and retains the slot and renewals until the handler exits. If the lease
+is still valid, the worker records a failure even if the handler returns normally. The same timeout
+applies during shutdown. Configure I/O deadlines and destination-side deduplication.
+With the default 30 s retry delay, the example spreads retries between 30 and 32 s.
+
+Renewal concurrency and recovery page size must be positive. Measure the time to renew all claims with
+the actual pool before changing concurrency. A full recovery page triggers another transaction.
+When enabled, the payload budget must cover at least one `chronel.payload.max-chars`. The worker reserves
+the maximum per row before reading and charges the actual length through acknowledgement. The budget
+covers JSON for valid inputs. Driver buffers, decoded objects and oversized external rows can use additional memory.
 
 ## Metrics
 
@@ -49,6 +74,7 @@ the Prometheus registry. Applications choose their own endpoint exposure.
 | `chronel.tasks.delay`          | Timer   | Time from the current attempt's due time to start, including any pool wait                                        |
 | `chronel.tasks.retries`        | Counter | Attempts started after a previous failure                                                                         |
 | `chronel.tasks.rejected`       | Counter | Scheduler submissions rejected before the handler started                                                         |
+| `chronel.tasks.timeouts`       | Counter | Attempts reaching their execution timeout, even if the handler keeps running                                      |
 | `chronel.tasks.recovered`      | Counter | Expired claims recovered by this worker after commit                                                              |
 | `chronel.pool.active`          | Gauge   | Chronel handlers running in a scheduler                                                                           |
 | `chronel.pool.capacity`        | Gauge   | Core pool size when available, otherwise `chronel.workers`                                                        |
@@ -74,3 +100,8 @@ periodically reads the database clock and aggregates the entire `chronel_task` t
 Scraping reads the cached values. An unavailable sample reports `NaN`.
 For shared databases, enable this on one instance to avoid duplicate scans
 and double counting. A producer-only instance can also collect these gauges.
+
+Review paused tasks as part of routine queue maintenance. When `chronel.tasks.paused` grows
+or stays above the expected count, distinguish intentional pauses from failures that need attention.
+Before calling `resume`, fix the cause and check whether the external effect already occurred.
+The global query continues to scan paused rows for as long as they remain in the queue.

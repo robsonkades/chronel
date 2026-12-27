@@ -78,7 +78,12 @@ final class ScheduledInvocation implements Runnable {
      * @param metrics  instrumentation for the destination pool
      * @param mayStart last ownership and lifecycle check before dispatch
      */
-    ScheduledInvocation(final TaskRegistry registry, final Claim claim, final ChronelMetrics.Pool metrics, final BooleanSupplier mayStart) {
+    ScheduledInvocation(
+            final TaskRegistry registry,
+            final Claim claim,
+            final ChronelMetrics.Pool metrics,
+            final BooleanSupplier mayStart
+    ) {
         this.mayStart = mayStart;
         this.metrics = metrics;
         this.registry = registry;

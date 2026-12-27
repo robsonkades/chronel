@@ -57,7 +57,8 @@ final class TaskJdbc {
      */
     static void requireTransaction(final JdbcTemplate jdbc) {
         final var dataSource = jdbc.getDataSource();
-        if (dataSource == null || !TransactionSynchronizationManager.isActualTransactionActive() || !(TransactionSynchronizationManager.getResource(dataSource) instanceof ConnectionHolder holder) || !matchesTransaction(
+        if (dataSource == null || !TransactionSynchronizationManager.isActualTransactionActive() || !(TransactionSynchronizationManager.getResource(
+                dataSource) instanceof ConnectionHolder holder) || !matchesTransaction(
                 holder)) {
             throw new TaskTransactionException("Native writes require the store's transactional DataSource");
         }

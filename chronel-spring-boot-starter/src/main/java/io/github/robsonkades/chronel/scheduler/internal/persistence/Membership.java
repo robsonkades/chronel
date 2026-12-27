@@ -49,7 +49,11 @@ record Membership(String id, List<String> names) {
     void publish(final JdbcTemplate jdbc, final Dialect dialect) {
         TaskJdbc.requireTransaction(jdbc);
         final var parameter = dialect == Dialect.SQL_SERVER ? "cast(? as varchar(64))" : "?";
-        final var stored = jdbc.queryForList("select task_name from chronel_registry where registry_id=" + parameter + " order by task_name", String.class, id);
+        final var stored = jdbc.queryForList(
+                "select task_name from chronel_registry where registry_id=" + parameter + " order by task_name",
+                String.class,
+                id
+        );
         if (stored.equals(names)) {
             return;
         }

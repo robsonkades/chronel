@@ -43,11 +43,9 @@ final class BitsCronField extends CronField {
     // we store at most 60 bits, for seconds and minutes, so a 64-bit long suffices
     private long bits;
 
-
     private BitsCronField(final Type type) {
         super(type);
     }
-
 
     /**
      * Return a {@code BitsCronField} enabled for 0 nanoseconds.
@@ -166,7 +164,6 @@ final class BitsCronField extends CronField {
         }
     }
 
-
     @Override
     public <T extends Temporal & Comparable<? super T>> @Nullable T nextOrSame(final T temporal) {
         var candidate = temporal;
@@ -239,7 +236,6 @@ final class BitsCronField extends CronField {
         this.bits |= (1L << index);
     }
 
-
     @Override
     public boolean equals(final @Nullable Object other) {
         return (this == other || (other instanceof BitsCronField that && type() == that.type() && this.bits == that.bits));
@@ -267,5 +263,4 @@ final class BitsCronField extends CronField {
         builder.append('}');
         return builder.toString();
     }
-
 }

@@ -10,7 +10,9 @@ import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.scheduling.TaskScheduler;
@@ -20,6 +22,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import io.github.robsonkades.chronel.scheduler.ChronelProperties;
 import io.github.robsonkades.chronel.scheduler.exception.ChronelConfigurationException;
 import io.github.robsonkades.chronel.scheduler.internal.Claim;
+import io.github.robsonkades.chronel.scheduler.internal.WorkerLimits;
 import io.github.robsonkades.chronel.scheduler.internal.metrics.ChronelMetrics;
 import io.github.robsonkades.chronel.scheduler.internal.persistence.TaskGateway;
 import io.github.robsonkades.chronel.scheduler.internal.persistence.TaskStore;
@@ -53,12 +56,17 @@ final class SchedulerPool {
     /**
      * Adapts an executor to Spring scheduling and exposes its capacity when available.
      *
-     * @param bean      resolved scheduler or executor, or {@code null} for virtual threads
-     * @param metrics   instrumentation for this worker
-     * @param name      stable scheduler tag
-     * @param workers   maximum number of simultaneous claims on this instance
+     * @param bean    resolved scheduler or executor, or {@code null} for virtual threads
+     * @param metrics instrumentation for this worker
+     * @param name    stable scheduler tag
+     * @param workers maximum number of simultaneous claims on this instance
      */
-    private SchedulerPool(final @Nullable Object bean, final ChronelMetrics metrics, final String name, final int workers) {
+    private SchedulerPool(
+            final @Nullable Object bean,
+            final ChronelMetrics metrics,
+            final String name,
+            final int workers
+    ) {
         scheduler = switch (bean) {
             case null -> null;
             case TaskScheduler spring -> spring;
@@ -80,7 +88,13 @@ final class SchedulerPool {
      * @param workers  maximum number of simultaneous claims on this instance
      * @return separately polled selections for limited tasks and the remaining names in each pool
      */
-    static List<Selection> prepare(final SchedulerResolver resolver, final TaskRegistry registry, final TaskStore store, final ChronelMetrics metrics, final int workers) {
+    static List<Selection> prepare(
+            final SchedulerResolver resolver,
+            final TaskRegistry registry,
+            final TaskStore store,
+            final ChronelMetrics metrics,
+            final int workers
+    ) {
         final var pools = new IdentityHashMap<@Nullable Object, SchedulerPool>();
         final var unrestricted = new HashMap<SchedulerPool, Set<String>>();
         final var selections = new ArrayList<Selection>();
@@ -91,7 +105,10 @@ final class SchedulerPool {
             if (!beans.containsKey(qualifier)) {
                 beans.put(qualifier, resolver.resolve(qualifier));
             }
-            final var pool = pools.computeIfAbsent(beans.get(qualifier), bean -> new SchedulerPool(bean, metrics, resolver.nameOf(bean), workers));
+            final var pool = pools.computeIfAbsent(
+                    beans.get(qualifier),
+                    bean -> new SchedulerPool(bean, metrics, resolver.nameOf(bean), workers)
+            );
             // Several workers may collectively exceed even a limit larger than one worker's budget.
             if (route.slots() != null) {
                 selections.add(pool.new Selection(store, Set.of(name), registry, route.slots()));
@@ -121,16 +138,81 @@ final class SchedulerPool {
         return scheduler;
     }
 
+    /** Poller-confined timing with a shared counter for committed local work. */
+    static final class IdleSelection {
+        /** Local commits that can make this selection eligible. */
+        private final AtomicLong submissions;
+        /** Upper bound on deferral in nanoseconds. */
+        private final long maximum;
+        /** Last counter value observed before a probe. */
+        private long observed;
+        /** Current deferral in nanoseconds, zero after a hit. */
+        private long delay;
+        /** Earliest monotonic time for a remote probe. */
+        private long next;
+
+        /**
+         * Tracks repeated misses for a single name.
+         *
+         * @param submissions local commit counter
+         * @param maximum polling interval in nanoseconds
+         */
+        IdleSelection(final AtomicLong submissions, final long maximum) {
+            this.submissions = submissions;
+            this.maximum = maximum;
+        }
+
+        /**
+         * Checks for a local commit before applying the delay.
+         *
+         * @param now monotonic time in nanoseconds
+         * @return whether the poller should skip this selection
+         */
+        boolean deferred(final long now) {
+            final var current = submissions.get();
+            if (current != observed) {
+                observed = current;
+                delay = 0;
+            }
+            return delay != 0 && now - next < 0;
+        }
+
+        /**
+         * Updates the delay only after an actual acquisition query.
+         *
+         * @param now monotonic time after the query
+         * @param empty whether no claim was granted
+         */
+        void queried(final long now, final boolean empty) {
+            if (empty) {
+                delay = delay == 0 ? TimeUnit.MILLISECONDS.toNanos(1) : delay + Math.min(delay, maximum - delay);
+                next = now + delay;
+            } else {
+                delay = 0;
+            }
+        }
+    }
+
     /**
      * A page contains either one limited task name or only unrestricted names.
      * Each worker has one poller. Task permits are shared across pollers and must
      * be reserved before the acquisition transaction starts.
      */
     final class Selection {
-        /** Filter for a subset of the registry, absent when every name belongs here. */
+        /**
+         * Filter for a subset of the registry, absent when every name belongs here.
+         */
         private final @Nullable TaskGateway gateway;
-        /** Shared task permits, absent on the unrestricted path. */
+        /**
+         * Shared task permits, absent on the unrestricted path.
+         */
         private final @Nullable Semaphore slots;
+        /** Payload budget shared across selections and workers. */
+        private final WorkerLimits limits;
+        /** Representative name, used only for single-name limited selections. */
+        private final String name;
+        /** Poller-local state for an independently queried limited definition. */
+        private @Nullable IdleSelection idle;
 
         /**
          * Prepares the database filter once at worker startup.
@@ -140,9 +222,35 @@ final class SchedulerPool {
          * @param registry all definitions on this worker
          * @param slots    permits owned by the task definition, or null for unrestricted names
          */
-        private Selection(final TaskStore store, final Set<String> names, final TaskRegistry registry, final @Nullable Semaphore slots) {
+        private Selection(
+                final TaskStore store,
+                final Set<String> names,
+                final TaskRegistry registry,
+                final @Nullable Semaphore slots
+        ) {
             gateway = names.size() == registry.names().size() ? null : store.prepareSelection(names);
             this.slots = slots;
+            limits = registry.limits();
+            name = names.iterator().next();
+        }
+
+        /**
+         * Subscribes only when the selection can skip an independent database request.
+         *
+         * @param signal local commit notifications
+         * @param intervalNanos maximum idle deferral
+         */
+        void trackSubmissions(final PollSignal signal, final long intervalNanos) {
+            if (slots != null && gateway != null) {
+                idle = new IdleSelection(signal.watch(name), intervalNanos);
+            }
+        }
+
+        /** Allows a remote probe after the full idle wait, without erasing previous misses. */
+        void rediscover() {
+            if (idle != null) {
+                idle.next = System.nanoTime();
+            }
         }
 
         /**
@@ -163,7 +271,8 @@ final class SchedulerPool {
          * @return new attempts, empty when the task or its scheduler is busy
          */
         List<Claim> acquire(final TaskStore store, final UUID worker, final int available) {
-            if (scheduler != null && System.nanoTime() - retryAt < 0) {
+            final var now = System.nanoTime();
+            if (now - retryAt < 0 || (idle != null && idle.deferred(now))) {
                 return List.of();
             }
             int limit = available;
@@ -188,14 +297,28 @@ final class SchedulerPool {
                 limit = request;
             }
             int retained = 0;
+            long chars = 0;
+            final int reserved = limits.reserve(limit);
             try {
-                final var claims = query(store, worker, limit);
+                if (reserved == 0) {
+                    return List.of();
+                }
+                final var claims = query(store, worker, reserved);
                 retained = claims.size();
+                if (idle != null) {
+                    idle.queried(System.nanoTime(), retained == 0);
+                }
+                if (limits.payloadBounded()) {
+                    for (final var claim : claims) {
+                        chars += claim.payload().length();
+                    }
+                }
                 if (executor != null && retained > 0) {
                     inFlight.addAndGet(retained);
                 }
                 return claims;
             } finally {
+                limits.adjust(reserved, chars);
                 // Empty pages, partial pages and failed transactions must return unused permits.
                 if (slots != null && retained < limit) {
                     slots.release(limit - retained);
@@ -236,7 +359,7 @@ final class SchedulerPool {
     }
 
     /**
-     * Defers the next host handoff by one polling interval.
+     * Defers the next acquisition by one polling interval.
      *
      * @param properties validated worker settings
      */

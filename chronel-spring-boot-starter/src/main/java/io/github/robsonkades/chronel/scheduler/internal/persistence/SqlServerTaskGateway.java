@@ -1,8 +1,5 @@
 package io.github.robsonkades.chronel.scheduler.internal.persistence;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,7 +27,6 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 
 import io.github.robsonkades.chronel.scheduler.ChronelProperties.Acquisition;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
-import io.github.robsonkades.chronel.scheduler.exception.TaskPersistenceException;
 import io.github.robsonkades.chronel.scheduler.internal.Claim;
 import io.github.robsonkades.chronel.scheduler.internal.persistence.query.SqlServerQueries;
 
@@ -60,7 +56,7 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
      */
     private final boolean snapshotReads;
     /**
-     * Selects the computed lane and JSON completion statements.
+     * Uses the lane from the grant for all subsequent JSON completion statements.
      */
     private final boolean striped;
     /**
@@ -71,6 +67,8 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
      * Combined selection and update request, absent for default acquisition or no names.
      */
     private final @Nullable String grant;
+    /** Advisory page size only. A racing update cannot change eligibility or reuse a token. */
+    private volatile int grantHint = MAX_GRANT;
 
     /**
      * Uses the standard SQL Server selection and JDBC batch grant.
@@ -90,8 +88,18 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
      * @param acquisition   configured acquisition mode
      * @param snapshotReads whether the snapshot-based single-name probe is available
      */
-    SqlServerTaskGateway(final JdbcTemplate jdbc, final Set<String> names, final Acquisition acquisition, final boolean snapshotReads) {
-        super(jdbc, names, SqlServerQueries.TASKS, acquisition == Acquisition.REGISTRY || acquisition == Acquisition.SQLSERVER_STRIPED ? Membership.Dialect.SQL_SERVER : null);
+    SqlServerTaskGateway(
+            final JdbcTemplate jdbc,
+            final Set<String> names,
+            final Acquisition acquisition,
+            final boolean snapshotReads
+    ) {
+        super(
+                jdbc,
+                names,
+                SqlServerQueries.TASKS,
+                acquisition == Acquisition.REGISTRY || acquisition == Acquisition.SQLSERVER_STRIPED ? Membership.Dialect.SQL_SERVER : null
+        );
         this.acquisition = acquisition;
         this.snapshotReads = snapshotReads;
         striped = acquisition == Acquisition.SQLSERVER_STRIPED;
@@ -105,27 +113,17 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
     }
 
     /**
-     * Creates a digest for deriving lane numbers from ASCII task IDs.
-     *
-     * @return a new digest for this page
-     */
-    private static MessageDigest laneDigest() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (final NoSuchAlgorithmException ex) {
-            throw new TaskPersistenceException("Cannot select a queue lane without SHA-256", ex);
-        }
-    }
-
-    /**
-     * Appends the slot, key, token and computed lane while leaving room for an optional due time.
+     * Appends the slot, key, token and selected lane while leaving room for an optional due time.
      *
      * @param data   JSON page being assembled
-     * @param digest page-local digest for computing the lane
      * @param slot   zero-based position in the page
      * @param claim  attempt identified by its key and ownership token
      */
-    private static void appendClaim(final StringBuilder data, final MessageDigest digest, final int slot, final Claim claim) {
+    private static void appendClaim(
+            final StringBuilder data,
+            final int slot,
+            final Claim claim
+    ) {
         if (slot > 0) {
             data.append(',');
         }
@@ -139,7 +137,7 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
                 .append("\",\"")
                 .append(claim.token())
                 .append("\",")
-                .append(digest.digest(claim.key().id().getBytes(StandardCharsets.US_ASCII))[31] & 31);
+                .append(claim.lane());
     }
 
     @Override
@@ -149,7 +147,10 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
 
     @Override
     public Instant now() {
-        return jdbc.queryForObject(SqlServerQueries.CLOCK, (row, index) -> row.getObject(1, LocalDateTime.class).toInstant(ZoneOffset.UTC));
+        return jdbc.queryForObject(
+                SqlServerQueries.CLOCK,
+                (row, index) -> row.getObject(1, LocalDateTime.class).toInstant(ZoneOffset.UTC)
+        );
     }
 
     @Override
@@ -179,7 +180,7 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
             return super.acquireLocked(worker, limit);
         }
         // Bound speculative tokens even if the configured worker count is very large.
-        final var size = Math.min(limit, MAX_GRANT);
+        final var size = Math.min(limit, grantHint);
         return jdbc.execute(
                 grant, (PreparedStatementCallback<List<Claim>>) ps -> {
                     ps.setInt(1, size);
@@ -192,7 +193,14 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
                         encoded.append(tokens[i]);
                     }
                     ps.setString(index, encoded.toString());
-                    return readGrants(ps, tokens);
+                    final var claims = readGrants(ps, tokens);
+                    // An explicit single-row request tells us nothing about demand for larger pages.
+                    if (claims.size() == size) {
+                        grantHint = MAX_GRANT;
+                    } else if (limit > 1) {
+                        grantHint = Math.max(1, Math.min(MAX_GRANT, claims.size() * 2));
+                    }
+                    return claims;
                 }
         );
     }
@@ -224,7 +232,8 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
                                 tokens[slot],
                                 result.getString(4),
                                 Objects.requireNonNull(readTime(result, 5)),
-                                result.getInt(6)
+                                result.getInt(6),
+                                striped ? result.getInt(7) : -1
                         );
                         count++;
                     }
@@ -239,7 +248,8 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
         if (grant == null) {
             return super.expired(cutoff, limit);
         }
-        final var sql = membership == null ? SqlServerQueries.expired(names.size()) : SqlServerQueries.expiredRegistry(striped);
+        final var sql = membership == null ? SqlServerQueries.expired(names.size()) : SqlServerQueries.expiredRegistry(
+                striped);
         return jdbc.query(
                 sql, ps -> {
                     ps.setInt(1, limit);
@@ -285,7 +295,10 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
     public List<Locked> lockAll(final List<Claim> claims) {
         TaskJdbc.requireTransaction(jdbc);
         // ASCII identifiers sort in the same order as the BIN2 primary key, including across pages.
-        final var sorted = claims.stream().sorted(Comparator.comparing((final Claim c) -> c.key().name()).thenComparing(c -> c.key().id())).toList();
+        final var sorted = claims
+                .stream()
+                .sorted(Comparator.comparing((final Claim c) -> c.key().name()).thenComparing(c -> c.key().id()))
+                .toList();
         final var locked = new ArrayList<Locked>(claims.size());
         for (int from = 0; from < sorted.size(); from += pageSize) {
             final var rows = sorted.subList(from, Math.min(from + pageSize, sorted.size()));
@@ -312,10 +325,9 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
                             SqlServerQueries.STRIPED_REARM, ps -> {
                                 ps.setObject(1, timestamp(now));
                                 final var data = new StringBuilder(rows.size() * 130).append('[');
-                                final var digest = laneDigest();
                                 int slot = 0;
                                 for (final var row : rows) {
-                                    appendClaim(data, digest, slot++, row.claim());
+                                    appendClaim(data, slot++, row.claim());
                                     data.append(",\"").append(SQL_TIME.format(row.due())).append("\"]");
                                 }
                                 ps.setString(2, data.append(']').toString());
@@ -338,11 +350,16 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
         );
     }
 
-    // Mirror the low five bits of the persisted SHA2_256 expression on ASCII IDs.
-
     @Override
     public void delete(final List<Claim> delete) {
-        TaskJdbc.updatePages(delete, pageSize, rows -> jdbc.update(striped ? SqlServerQueries.STRIPED_DELETE : SqlServerQueries.delete(rows.size()), ps -> bindClaims(ps, rows)));
+        TaskJdbc.updatePages(
+                delete,
+                pageSize,
+                rows -> jdbc.update(
+                        striped ? SqlServerQueries.STRIPED_DELETE : SqlServerQueries.delete(rows.size()),
+                        ps -> bindClaims(ps, rows)
+                )
+        );
     }
 
     // TaskKey validates both strings against an ASCII alphabet without JSON metacharacters.
@@ -358,10 +375,9 @@ final class SqlServerTaskGateway extends JdbcTaskGateway implements TaskGateway.
     private void bindClaims(final PreparedStatement ps, final List<Claim> rows) throws SQLException {
         if (striped) {
             final var data = new StringBuilder(rows.size() * 100).append('[');
-            final var digest = laneDigest();
             int slot = 0;
             for (final var claim : rows) {
-                appendClaim(data, digest, slot++, claim);
+                appendClaim(data, slot++, claim);
                 data.append(']');
             }
             ps.setString(1, data.append(']').toString());

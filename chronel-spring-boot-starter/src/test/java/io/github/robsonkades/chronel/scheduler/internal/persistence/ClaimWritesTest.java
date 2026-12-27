@@ -40,7 +40,8 @@ class ClaimWritesTest {
         final var store = new PostgresTaskGateway(partialWrite(), Set.of("invoice"), false);
         final var worker = UUID.randomUUID();
 
-        assertThatThrownBy(() -> store.markLockedRows(worker, claims, Instant.EPOCH)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> store.markLockedRows(worker, claims, Instant.EPOCH)).isInstanceOf(
+                DataIntegrityViolationException.class);
     }
 
     @DisplayName("Aborts acquisition when SQL Server skips a locked row")
@@ -50,7 +51,8 @@ class ClaimWritesTest {
         when(jdbc.batchUpdate(anyString(), any(BatchPreparedStatementSetter.class))).thenReturn(new int[]{1, 0});
         final var store = new SqlServerTaskGateway(jdbc, Set.of("invoice"));
 
-        assertThatThrownBy(() -> store.markLockedRows(UUID.randomUUID(), claims, Instant.EPOCH)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> store.markLockedRows(UUID.randomUUID(), claims, Instant.EPOCH)).isInstanceOf(
+                DataIntegrityViolationException.class);
     }
 
     @DisplayName("Requires a transaction to complete tasks on SQL Server")
@@ -59,7 +61,9 @@ class ClaimWritesTest {
         final var jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:unbound"));
         final var store = new SqlServerTaskGateway(jdbc, Set.of("invoice"));
 
-        assertThatThrownBy(() -> store.lockAll(claims)).isInstanceOf(TaskTransactionException.class).hasMessageContaining("transactional DataSource");
+        assertThatThrownBy(() -> store.lockAll(claims))
+                .isInstanceOf(TaskTransactionException.class)
+                .hasMessageContaining("transactional DataSource");
     }
 
     @DisplayName("Rejects partial batch deletion on SQL Server")
@@ -76,7 +80,10 @@ class ClaimWritesTest {
         final var next = Instant.parse("2026-08-04T12:00:00Z");
         final var rows = claims.stream().map(claim -> new TaskGateway.Batch.Rearm(claim, next)).toList();
 
-        assertThatThrownBy(() -> store.rearm(rows, next.minusSeconds(60))).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> store.rearm(
+                rows,
+                next.minusSeconds(60)
+        )).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     // Simulate a driver that updates just one of the two locked rows.
@@ -89,7 +96,10 @@ class ClaimWritesTest {
     @DisplayName("Accepts JDBC success without an exact update count")
     @Test
     void successfulBatchAllowsUnknownUpdateCounts() {
-        assertThatCode(() -> JdbcTaskGateway.verifyWrites(new int[]{1, Statement.SUCCESS_NO_INFO}, 2)).doesNotThrowAnyException();
+        assertThatCode(() -> JdbcTaskGateway.verifyWrites(
+                new int[]{1, Statement.SUCCESS_NO_INFO},
+                2
+        )).doesNotThrowAnyException();
     }
 
     @DisplayName("Rejects failed updates and unexpected row counts")
@@ -104,6 +114,8 @@ class ClaimWritesTest {
     @DisplayName("Rejects a batch with a missing update result")
     @Test
     void missingBatchResultAbortsTheGrant() {
-        assertThatThrownBy(() -> JdbcTaskGateway.verifyWrites(new int[]{1}, 2)).isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("Incomplete");
+        assertThatThrownBy(() -> JdbcTaskGateway.verifyWrites(new int[]{1}, 2))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("Incomplete");
     }
 }

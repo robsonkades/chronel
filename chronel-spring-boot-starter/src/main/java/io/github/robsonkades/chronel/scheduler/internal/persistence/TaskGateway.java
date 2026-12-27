@@ -51,7 +51,13 @@ public interface TaskGateway {
      * @param recurrence encoded payload schedule, or {@code null} when absent
      * @throws org.springframework.dao.DataIntegrityViolationException if the key violates a uniqueness constraint
      */
-    void insert(final TaskKey key, final String payload, final Instant when, final int priority, final @Nullable String recurrence);
+    void insert(
+            final TaskKey key,
+            final String payload,
+            final Instant when,
+            final int priority,
+            final @Nullable String recurrence
+    );
 
     /**
      * Sets the pause flag without cancelling an active attempt.

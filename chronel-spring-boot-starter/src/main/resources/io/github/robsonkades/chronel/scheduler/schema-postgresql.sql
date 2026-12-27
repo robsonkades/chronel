@@ -19,11 +19,12 @@ CREATE TABLE IF NOT EXISTS chronel_task (
     PRIMARY KEY (task_name, task_id),
     CONSTRAINT chronel_ownership CHECK (
         (picked AND picked_by IS NOT NULL AND claim_token IS NOT NULL AND last_heartbeat IS NOT NULL)
-        OR (NOT picked AND picked_by IS NULL AND claim_token IS NULL AND last_heartbeat IS NULL)
-    )
+            OR (NOT picked AND picked_by IS NULL AND claim_token IS NULL AND last_heartbeat IS NULL)
+        )
 );
 
-ALTER TABLE chronel_task ADD COLUMN IF NOT EXISTS recurrence TEXT NULL;
+ALTER TABLE chronel_task
+    ADD COLUMN IF NOT EXISTS recurrence TEXT NULL;
 
 CREATE INDEX IF NOT EXISTS chronel_due ON chronel_task (execution_time, priority DESC, task_name, task_id)
     WHERE NOT picked AND NOT paused;
@@ -33,11 +34,7 @@ CREATE INDEX IF NOT EXISTS chronel_expired ON chronel_task (last_heartbeat)
 
 DO '
 BEGIN
-    IF current_setting(''chronel.acquisition'', TRUE) IN (''registry'', ''postgresql-join'') THEN
-        CREATE TABLE IF NOT EXISTS chronel_registry (
-            registry_id VARCHAR(64) NOT NULL,
-            task_name   VARCHAR(128) COLLATE "C" NOT NULL,
-            PRIMARY KEY (registry_id, task_name)
-        );
+IF CURRENT_SETTING(''chronel.acquisition'', TRUE) IN (''registry'', ''postgresql-join'') THEN
+    CREATE TABLE IF NOT EXISTS chronel_registry (registry_id VARCHAR(64) NOT NULL, task_name VARCHAR(128) COLLATE "C" NOT NULL, PRIMARY KEY (registry_id, task_name));
     END IF;
 END';

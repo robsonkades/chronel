@@ -43,8 +43,18 @@ final class StandardTaskGateway extends JdbcTaskGateway {
      * @param embeddedH2 whether to use the embedded H2 clock
      * @param registry   whether to publish the selection in the registry table
      */
-    StandardTaskGateway(final JdbcTemplate jdbc, final Set<String> names, final boolean embeddedH2, final boolean registry) {
-        super(jdbc, names, StandardSql.TASKS, registry ? (embeddedH2 ? Membership.Dialect.H2 : Membership.Dialect.MYSQL) : null);
+    StandardTaskGateway(
+            final JdbcTemplate jdbc,
+            final Set<String> names,
+            final boolean embeddedH2,
+            final boolean registry
+    ) {
+        super(
+                jdbc,
+                names,
+                StandardSql.TASKS,
+                registry ? (embeddedH2 ? Membership.Dialect.H2 : Membership.Dialect.MYSQL) : null
+        );
         this.embeddedH2 = embeddedH2;
         select = names.isEmpty() ? "" : StandardSql.lockDue(names.size(), registry);
     }
@@ -57,7 +67,10 @@ final class StandardTaskGateway extends JdbcTaskGateway {
     @Override
     public Instant now() {
         // Embedded H2 freezes CURRENT_TIMESTAMP at transaction start and shares the host clock.
-        return embeddedH2 ? Instant.now() : jdbc.queryForObject(StandardSql.CLOCK, (row, index) -> row.getTimestamp(1).toInstant());
+        return embeddedH2 ? Instant.now() : jdbc.queryForObject(
+                StandardSql.CLOCK,
+                (row, index) -> row.getTimestamp(1).toInstant()
+        );
     }
 
     @Override

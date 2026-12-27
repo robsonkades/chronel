@@ -80,7 +80,12 @@ public class ChronelScheduler {
      * @param properties validated worker settings
      * @param signal     local notification shared by producers and the polling loop
      */
-    ChronelScheduler(final TaskGateway gateway, final TaskRegistry registry, final ChronelProperties properties, final PollSignal signal) {
+    ChronelScheduler(
+            final TaskGateway gateway,
+            final TaskRegistry registry,
+            final ChronelProperties properties,
+            final PollSignal signal
+    ) {
         this.gateway = gateway;
         this.registry = registry;
         this.properties = properties;
@@ -142,7 +147,12 @@ public class ChronelScheduler {
      * @param when       earliest execution time
      * @return the inserted instance key
      */
-    private <T> TaskKey submit(final Task.OneTime<T> definition, final String id, final Object input, final Instant when) {
+    private <T> TaskKey submit(
+            final Task.OneTime<T> definition,
+            final String id,
+            final Object input,
+            final Instant when
+    ) {
         final var typedInput = definition.inputType().cast(input);
         return schedule(definition, id, typedInput, when);
     }
@@ -185,11 +195,17 @@ public class ChronelScheduler {
      * @throws InvalidTaskPayloadException                             if the input violates the payload type or size constraints
      * @throws org.springframework.dao.DataIntegrityViolationException if the key already exists
      */
-    public <T> TaskKey schedule(final Task.OneTime<T> task, final String id, final T input, final Instant when, final int priority) {
+    public <T> TaskKey schedule(
+            final Task.OneTime<T> task,
+            final String id,
+            final T input,
+            final Instant when,
+            final int priority
+    ) {
         final var key = new TaskKey(task.name(), id);
         final var payload = registry.encode(task, input);
         gateway.insert(key, payload, when, priority);
-        signal.afterCommit();
+        signal.afterCommit(key.name());
         return key;
     }
 
@@ -248,7 +264,7 @@ public class ChronelScheduler {
         final var key = new TaskKey(task.name(), UUIDv7.randomUUIDString());
         final var now = gateway.now();
         gateway.insert(key, payload, schedule.next(now, now), 0, recurrence);
-        signal.afterCommit();
+        signal.afterCommit(key.name());
         return key;
     }
 
@@ -279,7 +295,7 @@ public class ChronelScheduler {
         if (!registry.names().contains(key.name()) || !gateway.resume(key, properties.maxAttempts())) {
             return false;
         }
-        signal.afterCommit();
+        signal.afterCommit(key.name());
         return true;
     }
 }

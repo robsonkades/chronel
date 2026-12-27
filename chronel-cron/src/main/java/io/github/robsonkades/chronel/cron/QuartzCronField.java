@@ -59,13 +59,11 @@ final class QuartzCronField extends CronField {
 
     private final String value;
 
-
     private QuartzCronField(final Type type, final CronAdjuster adjuster, final String value) {
         super(type);
         this.adjuster = adjuster;
         this.value = value;
     }
-
 
     /**
      * Determine whether the given value is a Quartz day-of-month field.
@@ -320,7 +318,6 @@ final class QuartzCronField extends CronField {
         }
     }
 
-
     /**
      * Functional divergence from upstream (see this file's header).
      *
@@ -360,10 +357,10 @@ final class QuartzCronField extends CronField {
         return (@Nullable T) this.adjuster.adjustInto(temporal);
     }
 
-
     @Override
     public boolean equals(final @Nullable Object other) {
-        return (this == other || (other instanceof QuartzCronField that && type() == that.type() && this.value.equals(that.value)));
+        return (this == other || (other instanceof QuartzCronField that && type() == that.type() && this.value.equals(
+                that.value)));
     }
 
     @Override
@@ -375,5 +372,4 @@ final class QuartzCronField extends CronField {
     public String toString() {
         return type() + " '" + this.value + "'";
     }
-
 }

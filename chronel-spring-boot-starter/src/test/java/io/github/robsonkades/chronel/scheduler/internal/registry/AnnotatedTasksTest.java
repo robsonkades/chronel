@@ -100,7 +100,10 @@ class AnnotatedTasksTest {
 
     @DisplayName("Exposes task names only after discovery finishes")
     @Test
-    void gatewayCannotSnapshotNamesBeforeDiscovery(@Autowired final Environment environment, @Autowired final ObjectMapper mapper) {
+    void gatewayCannotSnapshotNamesBeforeDiscovery(
+            @Autowired final Environment environment,
+            @Autowired final ObjectMapper mapper
+    ) {
         final var beans = new DefaultListableBeanFactory();
         final var registry = new TaskRegistry(beans, environment, mapper);
         assertThatThrownBy(registry::names).isInstanceOf(TaskRegistryException.class).hasMessageContaining("discovery");
@@ -113,30 +116,45 @@ class AnnotatedTasksTest {
     @Test
     void rejectsNegativeConcurrency(@Autowired final Environment environment, @Autowired final ObjectMapper mapper) {
         final var beans = new DefaultListableBeanFactory();
-        beans.registerSingleton("jobs", new Object() {
-            @ChronelTask(value = "extract", maxConcurrency = -1)
-            public void extract(final Message message) {
-            }
-        });
+        beans.registerSingleton(
+                "jobs", new Object() {
+                    @ChronelTask(value = "extract", maxConcurrency = -1)
+                    public void extract(final Message message) {
+                    }
+                }
+        );
         final var registry = new TaskRegistry(beans, environment, mapper);
-        assertThatThrownBy(registry::afterSingletonsInstantiated).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("maxConcurrency");
+        assertThatThrownBy(registry::afterSingletonsInstantiated)
+                .isInstanceOf(InvalidTaskDefinitionException.class)
+                .hasMessageContaining("maxConcurrency");
     }
 
     @DisplayName("Delivers accented text within a Spring transaction")
     @Test
-    void typedMessageUsesTransactionalProxy(@Autowired final ChronelScheduler scheduler, @Autowired final Jobs jobs, @Autowired final JdbcTemplate jdbc) throws Exception {
+    void typedMessageUsesTransactionalProxy(
+            @Autowired final ChronelScheduler scheduler,
+            @Autowired final Jobs jobs,
+            @Autowired final JdbcTemplate jdbc
+    ) throws Exception {
         final var key = scheduler.enqueue(new Message("Fatura nº 42 – São Paulo"));
         assertThat(key.name()).isEqualTo("deliver");
         assertThat(UUID.fromString(key.id()).version()).isEqualTo(7);
         assertThat(jobs.next()).isEqualTo("Fatura nº 42 – São Paulo-true");
-        await().untilAsserted(() -> assertThat(jdbc.queryForList("select task_id from chronel_task where task_id=?", String.class, key.id())).isEmpty());
+        await().untilAsserted(() -> assertThat(jdbc.queryForList(
+                "select task_id from chronel_task where task_id=?",
+                String.class,
+                key.id()
+        )).isEmpty());
     }
 
     @DisplayName("Registers annotated schedules alongside explicit task beans")
     @Test
     void annotatedSchedulesCoexistWithExplicitBeans(@Autowired final JdbcTemplate jdbc) {
         await().untilAsserted(() -> {
-            final var names = jdbc.queryForList("select task_name from chronel_task where task_name <> 'deliver'", String.class);
+            final var names = jdbc.queryForList(
+                    "select task_name from chronel_task where task_name <> 'deliver'",
+                    String.class
+            );
             assertThat(names).containsExactlyInAnyOrder("daily", "month-end", "Jobs.report", "cleanup");
         });
     }
@@ -157,7 +175,10 @@ class AnnotatedTasksTest {
 
     @DisplayName("Invokes the monthly closing method when the schedule is due")
     @Test
-    void dueMonthlyScheduleInvokesAnnotatedMethod(@Autowired final Jobs jobs, @Autowired final JdbcTemplate jdbc) throws Exception {
+    void dueMonthlyScheduleInvokesAnnotatedMethod(
+            @Autowired final Jobs jobs,
+            @Autowired final JdbcTemplate jdbc
+    ) throws Exception {
         jdbc.update("update chronel_task set execution_time=? where task_name='month-end'", Instant.EPOCH);
         assertThat(jobs.next()).isEqualTo("monthly");
     }
@@ -169,7 +190,10 @@ class AnnotatedTasksTest {
             @Autowired final Jobs jobs,
             @Autowired final JdbcTemplate jdbc
     ) throws Exception {
-        final var recurring = scheduler.scheduleRecurring(new Message("again"), Schedule.fixedDelay(Duration.ofHours(1)));
+        final var recurring = scheduler.scheduleRecurring(
+                new Message("again"),
+                Schedule.fixedDelay(Duration.ofHours(1))
+        );
         for (int occurrence = 0; occurrence < 2; occurrence++) {
             jdbc.update("update chronel_task set execution_time=? where task_id=?", Instant.EPOCH, recurring.id());
             assertThat(jobs.next()).isEqualTo("again-true");
@@ -216,8 +240,12 @@ class AnnotatedTasksTest {
         final var invalid = new Invalid();
         final var async = Invalid.class.getDeclaredMethod("asynchronous", String.class);
         final var abstractInput = Invalid.class.getDeclaredMethod("abstractType", Number.class);
-        assertThatThrownBy(() -> discovery.definition(invalid, async)).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("@Async");
-        assertThatThrownBy(() -> discovery.definition(invalid, abstractInput)).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("concrete reference");
+        assertThatThrownBy(() -> discovery.definition(invalid, async))
+                .isInstanceOf(InvalidTaskDefinitionException.class)
+                .hasMessageContaining("@Async");
+        assertThatThrownBy(() -> discovery.definition(invalid, abstractInput))
+                .isInstanceOf(InvalidTaskDefinitionException.class)
+                .hasMessageContaining("concrete reference");
     }
 
     @DisplayName("Preserves the parsing error when an annotated interval is invalid")
@@ -226,7 +254,9 @@ class AnnotatedTasksTest {
         final var discovery = new AnnotatedTasks(environment);
         final var method = Invalid.class.getDeclaredMethod("invalidInterval");
 
-        assertThatThrownBy(() -> discovery.definition(new Invalid(), method)).isInstanceOf(InvalidScheduleException.class).hasCauseInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> discovery.definition(new Invalid(), method))
+                .isInstanceOf(InvalidScheduleException.class)
+                .hasCauseInstanceOf(IllegalArgumentException.class);
     }
 
     @DisplayName("Rejects conflicting schedules and missing input parameters")
@@ -236,7 +266,11 @@ class AnnotatedTasksTest {
         final var invalid = new Invalid();
         final var conflicting = Invalid.class.getDeclaredMethod("conflicting");
         final var missing = Invalid.class.getDeclaredMethod("missing");
-        assertThatThrownBy(() -> discovery.definition(invalid, conflicting)).isInstanceOf(InvalidScheduleException.class).hasMessageContaining("exactly one");
-        assertThatThrownBy(() -> discovery.definition(invalid, missing)).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("concrete reference");
+        assertThatThrownBy(() -> discovery.definition(invalid, conflicting))
+                .isInstanceOf(InvalidScheduleException.class)
+                .hasMessageContaining("exactly one");
+        assertThatThrownBy(() -> discovery.definition(invalid, missing))
+                .isInstanceOf(InvalidTaskDefinitionException.class)
+                .hasMessageContaining("concrete reference");
     }
 }

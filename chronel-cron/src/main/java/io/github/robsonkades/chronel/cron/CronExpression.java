@@ -73,7 +73,6 @@ public final class CronExpression {
         this.expression = expression;
     }
 
-
     /**
      * Parse the given
      * <a href="https://www.manpagez.com/man/5/crontab/">crontab expression</a>
@@ -184,7 +183,11 @@ public final class CronExpression {
         final var resolved = resolveMacros(expression);
         final var fields = StringUtils.splitFields(resolved);
         if (fields.length != 6) {
-            throw new InvalidCronExpressionException(String.format("Cron expression must consist of 6 fields (found %d in \"%s\")", fields.length, resolved));
+            throw new InvalidCronExpressionException(String.format(
+                    "Cron expression must consist of 6 fields (found %d in \"%s\")",
+                    fields.length,
+                    resolved
+            ));
         }
         for (final var field : fields) {
             int items = 1;
@@ -227,7 +230,6 @@ public final class CronExpression {
         }
     }
 
-
     private static String resolveMacros(final String expression) {
         final var trimmed = expression.trim();
         for (int i = 0; i < MACROS.length; i = i + 2) {
@@ -237,7 +239,6 @@ public final class CronExpression {
         }
         return trimmed;
     }
-
 
     /**
      * Finds the first match strictly after the seed. Use {@link LocalDateTime}
@@ -278,7 +279,10 @@ public final class CronExpression {
      * re-resolves nothing, so the walk is re-anchored there and the zone reattached afterward. A
      * naive retry would not do: a second pass converges on the same fixed point.
      */
-    private <T extends Temporal & Comparable<? super T>> @Nullable T reanchoredThroughWallClock(final ZonedDateTime zoned, final T seed) {
+    private <T extends Temporal & Comparable<? super T>> @Nullable T reanchoredThroughWallClock(
+            final ZonedDateTime zoned,
+            final T seed
+    ) {
         final var local = nextOrSame(zoned.toLocalDateTime().plusNanos(1));
         if (local == null) {
             return null;
@@ -286,7 +290,6 @@ public final class CronExpression {
         @SuppressWarnings("unchecked") final var reanchored = (T) local.atZone(zoned.getZone());
         return reanchored.compareTo(seed) > 0 ? reanchored : null;
     }
-
 
     private <T extends Temporal & Comparable<? super T>> @Nullable T nextOrSame(final T temporal) {
         var candidate = temporal;
@@ -312,7 +315,6 @@ public final class CronExpression {
         return candidate;
     }
 
-
     @Override
     public boolean equals(final @Nullable Object other) {
         return (this == other || (other instanceof CronExpression that && Arrays.equals(this.fields, that.fields)));
@@ -330,5 +332,4 @@ public final class CronExpression {
     public String toString() {
         return this.expression;
     }
-
 }

@@ -29,7 +29,9 @@ class TaskRegistryTest {
     @Test
     void primitiveInputMustUseItsBoxedClass() {
         final var invoices = new ArrayList<Integer>();
-        assertThatThrownBy(() -> new Task.OneTime<>("invoice", int.class, invoices::add)).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("reference type");
+        assertThatThrownBy(() -> new Task.OneTime<>("invoice", int.class, invoices::add))
+                .isInstanceOf(InvalidTaskDefinitionException.class)
+                .hasMessageContaining("reference type");
 
         final var invoice = new Task.OneTime<>("invoice", Integer.class, invoices::add);
         beans.registerSingleton("invoice", invoice);
@@ -50,7 +52,9 @@ class TaskRegistryTest {
         registry.afterSingletonsInstantiated();
 
         assertThat(registry.forInput(42)).isSameAs(integer);
-        assertThatThrownBy(() -> registry.forInput(42L)).isInstanceOf(UnregisteredTaskException.class).hasMessageContaining(Long.class.getName());
+        assertThatThrownBy(() -> registry.forInput(42L))
+                .isInstanceOf(UnregisteredTaskException.class)
+                .hasMessageContaining(Long.class.getName());
         assertThat(registry.encode(number, 42L)).isEqualTo("42");
     }
 
@@ -86,7 +90,9 @@ class TaskRegistryTest {
         beans.registerSingleton("invoice", new Task.OneTime<>("billing", Integer.class, invoices::add));
         beans.registerSingleton("receipt", new Task.OneTime<>("billing", String.class, receipts::add));
 
-        assertThatThrownBy(registry::afterSingletonsInstantiated).isInstanceOf(TaskRegistryException.class).hasMessageContaining("billing");
+        assertThatThrownBy(registry::afterSingletonsInstantiated)
+                .isInstanceOf(TaskRegistryException.class)
+                .hasMessageContaining("billing");
         assertThatThrownBy(registry::names).isInstanceOf(TaskRegistryException.class);
     }
 }

@@ -52,7 +52,11 @@ public class ChronelMetricsAutoConfiguration {
      */
     @Bean
     @ConditionalOnProperty(name = "chronel.metrics.database.enabled", havingValue = "true")
-    DatabaseMetrics chronelDatabaseMetrics(final MeterRegistry meters, @Lazy final TaskGateway gateway, final MetricsProperties properties) {
+    DatabaseMetrics chronelDatabaseMetrics(
+            final MeterRegistry meters,
+            @Lazy final TaskGateway gateway,
+            final MetricsProperties properties
+    ) {
         return new DatabaseMetrics(meters, gateway, properties.database().refreshInterval());
     }
 }

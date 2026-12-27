@@ -18,7 +18,11 @@ record RecurringTaskRegistrar(TaskStore store, TaskRegistry registry) {
      * Checks at most 512 names per lookup and preserves existing rows, including paused ones.
      */
     void registerAll() {
-        final var names = registry.names().stream().filter(name -> registry.get(name) instanceof Task.Recurring).toList();
+        final var names = registry
+                .names()
+                .stream()
+                .filter(name -> registry.get(name) instanceof Task.Recurring)
+                .toList();
         // Bound the number of bind parameters, including on SQL Server.
         for (int i = 0; i < names.size(); i += 512) {
             final var page = names.subList(i, Math.min(i + 512, names.size()));

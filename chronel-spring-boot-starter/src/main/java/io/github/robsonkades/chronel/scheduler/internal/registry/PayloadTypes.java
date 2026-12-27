@@ -50,7 +50,10 @@ final class PayloadTypes extends NopAnnotationIntrospector {
      * @throws InvalidTaskDefinitionException for Java class-name type identifiers
      */
     @Override
-    public JsonTypeInfo.@Nullable Value findPolymorphicTypeInfo(final MapperConfig<?> config, final Annotated annotated) {
+    public JsonTypeInfo.@Nullable Value findPolymorphicTypeInfo(
+            final MapperConfig<?> config,
+            final Annotated annotated
+    ) {
         validate(annotated.getAnnotation(JsonTypeInfo.class));
         // Leave logical type names and application codecs to the host introspector.
         return null;

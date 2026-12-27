@@ -25,7 +25,13 @@
   espera ociosa tem variação de até 10%.
 - Renovações e conclusões exigem um token válido. A recuperação desconta uma tentativa vencida do limite de tentativas.
   O responsável anterior pode já ter produzido efeitos externos. **Torne os handlers idempotentes.** A interrupção é
-  cooperativa.
+  cooperativa. O prazo local usa o relógio monotônico e conta desde o início da aquisição ou da última
+  renovação confirmada. Uma exceção ou uma chamada JDBC bloqueada não estende o prazo. Ao vencê-lo, o worker
+  solicita interrupção, deixa de renovar e não confirma o resultado. A vaga permanece ocupada até o retorno.
+  Use um identificador estável da operação para deduplicar efeitos no destino. O token muda a cada tentativa.
+- Seleções ociosas com `maxConcurrency` espaçam consultas até `chronel.poll-interval`. Um envio ou uma
+  retomada local invalida a espera do nome após o commit. Falhas de consulta causam recuo exponencial com
+  variação aleatória de até 30 s. Apenas o encerramento antecipa essa espera.
 - Retentativas preservam o payload e o horário nominal. Ao esgotar o limite, uma tarefa avulsa fica pausada até a
   retomada explícita.
   A recorrente avança para a próxima ocorrência e reinicia a contagem. Se a recuperação esgotar o limite e não conseguir

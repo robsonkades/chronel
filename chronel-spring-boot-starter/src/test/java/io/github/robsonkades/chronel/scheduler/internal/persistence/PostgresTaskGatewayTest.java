@@ -37,7 +37,9 @@ class PostgresTaskGatewayTest {
     @Test
     void aGrantRequiresAnEnlistedDataSource() {
         final var claims = new PostgresTaskGateway(new JdbcTemplate(), Set.of("a"), true);
-        assertThatThrownBy(() -> claims.acquire(UUID.randomUUID(), 2)).isInstanceOf(TaskTransactionException.class).hasMessageContaining("transactional DataSource");
+        assertThatThrownBy(() -> claims.acquire(UUID.randomUUID(), 2))
+                .isInstanceOf(TaskTransactionException.class)
+                .hasMessageContaining("transactional DataSource");
     }
 
     @DisplayName("Reads the entire completion batch without changing the application's row limit")
@@ -83,6 +85,7 @@ class PostgresTaskGatewayTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"a,b", "a'", "b}", "c\"", "x\\y"})
     void nativeRegistryRejectsSqlAndArrayMetacharacters(final String name) {
-        assertThatThrownBy(() -> new PostgresTaskGateway(new JdbcTemplate(), Set.of(name), false)).isInstanceOf(InvalidTaskKeyException.class);
+        assertThatThrownBy(() -> new PostgresTaskGateway(new JdbcTemplate(), Set.of(name), false)).isInstanceOf(
+                InvalidTaskKeyException.class);
     }
 }

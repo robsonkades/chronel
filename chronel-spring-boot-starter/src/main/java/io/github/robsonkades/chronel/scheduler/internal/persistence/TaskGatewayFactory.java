@@ -55,13 +55,19 @@ public final class TaskGatewayFactory {
 
             return switch (product) {
                 case "PostgreSQL" -> new PostgresTaskGateway(jdbc, names, join || registry);
-                case "MySQL" -> metadata.getDatabaseMajorVersion() >= 8 ? new MySqlTaskGateway(jdbc, names, registry || mysqlStriped, mysqlStriped) : new StandardTaskGateway(
+                case "MySQL" -> metadata.getDatabaseMajorVersion() >= 8 ? new MySqlTaskGateway(
+                        jdbc,
+                        names,
+                        registry || mysqlStriped,
+                        mysqlStriped
+                ) : new StandardTaskGateway(
                         jdbc,
                         names,
                         false,
                         registry
                 );
-                case "Microsoft SQL Server" -> new SqlServerTaskGateway(jdbc, names, acquisition, output && snapshotReads(connection));
+                case "Microsoft SQL Server" ->
+                        new SqlServerTaskGateway(jdbc, names, acquisition, output && snapshotReads(connection));
                 case "H2" -> new StandardTaskGateway(jdbc, names, true, registry);
                 default -> {
                     if (registry) {
@@ -81,7 +87,8 @@ public final class TaskGatewayFactory {
      * @throws SQLException if the JDBC operation fails
      */
     private static boolean snapshotReads(final Connection connection) throws SQLException {
-        try (var statement = connection.createStatement(); var result = statement.executeQuery("select is_read_committed_snapshot_on from sys.databases where database_id=db_id()")) {
+        try (var statement = connection.createStatement(); var result = statement.executeQuery(
+                "select is_read_committed_snapshot_on from sys.databases where database_id=db_id()")) {
             return result.next() && result.getBoolean(1);
         }
     }

@@ -20,12 +20,26 @@ class QueueSchemaTest {
 
     @DisplayName("Preserves queue columns, the ownership constraint, and the registry key")
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"h2", "mysql", "postgresql", "sqlserver", "mysql-striped", "sqlserver-striped"})
+    @ValueSource(strings = {"h2", "mysql", "postgresql", "sqlserver", "mysql-striped", "sqlserver-striped",
+            "mysql-static-striped", "sqlserver-static-striped"})
     void installerKeepsOneQueueAndTheSameLogicalKeys(final String layout) throws IOException {
         final var sql = schema(layout);
-        assertThat(TABLE.matcher(sql).results().map(match -> match.group(1))).containsExactly("chronel_task", "chronel_registry");
-        assertThat(sql).contains("constraint chronel_ownership", "registry_id varchar(64)", "task_name varchar(128)", "primary key(registry_id,task_name)");
-        assertThat(sql).containsPattern("alter table chronel_task add (column if not exists )?recurrence ");
+        assertThat(TABLE.matcher(sql).results().map(match -> match.group(1))).containsExactly(
+                "chronel_task",
+                "chronel_registry"
+        );
+        assertThat(sql).contains(
+                "constraint chronel_ownership",
+                "registry_id varchar(64)",
+                "task_name varchar(128)",
+                "primary key(registry_id,task_name)"
+        );
+        if (layout.contains("-static-")) {
+            assertThat(sql).contains("create table chronel_task(", "task_id='recurring'", "& 31")
+                    .doesNotContain("alter table", "drop table", "create table if not exists chronel_task");
+        } else {
+            assertThat(sql).containsPattern("alter table chronel_task add (column if not exists )?recurrence ");
+        }
 
         final var start = "chronel_task(";
         final var end = layout.endsWith("-striped") ? ",lane " : ",primary key";
@@ -55,14 +69,22 @@ class QueueSchemaTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"h2", "mysql", "postgresql", "sqlserver"})
     void standardQueueIndexesDueAndExpiredTasks(final String layout) throws IOException {
-        assertThat(schema(layout)).contains("primary key(task_name,task_id)", "chronel_due", "chronel_expired").doesNotContain("chronel_lane", "chronel_turn");
+        assertThat(schema(layout))
+                .contains("primary key(task_name,task_id)", "chronel_due", "chronel_expired")
+                .doesNotContain("chronel_lane", "chronel_turn");
     }
 
     @DisplayName("Keeps logical task keys unique across MySQL lanes")
     @Test
     void mysqlLanesKeepTheLogicalKeyUnique() throws IOException {
         assertThat(schema("mysql-striped"))
-                .contains("constraint chronel_lane", "primary key(lane,task_name,task_id)", "& 31", "unique key chronel_key(task_name,task_id)", "row_format=redundant")
+                .contains(
+                        "constraint chronel_lane",
+                        "primary key(lane,task_name,task_id)",
+                        "& 31",
+                        "unique key chronel_key(task_name,task_id)",
+                        "row_format=redundant"
+                )
                 .doesNotContain("chronel_due", "chronel_expired");
     }
 
@@ -70,7 +92,13 @@ class QueueSchemaTest {
     @Test
     void sqlServerLanesKeepTheLogicalKeyUnique() throws IOException {
         assertThat(schema("sqlserver-striped"))
-                .contains("index chronel_lane", "(lane,task_name,task_id)", "& 31", "primary key nonclustered(task_name,task_id)", "create sequence chronel_turn")
+                .contains(
+                        "index chronel_lane",
+                        "(lane,task_name,task_id)",
+                        "& 31",
+                        "primary key nonclustered(task_name,task_id)",
+                        "create sequence chronel_turn"
+                )
                 .doesNotContain("chronel_due", "chronel_expired");
     }
 

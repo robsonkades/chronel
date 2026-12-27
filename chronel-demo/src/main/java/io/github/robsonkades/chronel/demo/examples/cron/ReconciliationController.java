@@ -49,7 +49,7 @@ class ReconciliationController {
     @PostMapping("/invoices/{number}/settle")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void settle(@PathVariable final long number) {
-        if (database.sql("update demo_invoice set paid = amount where number = ?").param(number).update() == 0) {
+        if (database.sql("UPDATE demo_invoice SET paid = amount WHERE number = ?").param(number).update() == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }

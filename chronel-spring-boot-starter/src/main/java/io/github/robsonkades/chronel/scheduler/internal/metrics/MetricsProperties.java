@@ -29,7 +29,8 @@ public record MetricsProperties(@DefaultValue("true") boolean enabled, @DefaultV
          */
         public Database {
             if (refreshInterval.compareTo(Duration.ofMillis(1)) < 0) {
-                throw new ChronelConfigurationException("chronel.metrics.database.refresh-interval must be at least 1 ms");
+                throw new ChronelConfigurationException(
+                        "chronel.metrics.database.refresh-interval must be at least 1 ms");
             }
         }
     }

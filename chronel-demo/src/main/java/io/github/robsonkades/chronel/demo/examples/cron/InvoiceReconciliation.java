@@ -16,26 +16,6 @@ import io.github.robsonkades.chronel.scheduler.ChronelScheduled;
  */
 @Component
 class InvoiceReconciliation {
-    /**
-     * Describes an invoice whose payment differs from the billed amount.
-     *
-     * @param number      invoice number
-     * @param amount      amount billed in BRL
-     * @param paid        payments recorded in BRL
-     * @param outstanding billed amount minus recorded payments
-     */
-    record Difference(long number, BigDecimal amount, BigDecimal paid, BigDecimal outstanding) {
-    }
-
-    /**
-     * Captures the result of one scan so readers see a consistent list and timestamp.
-     *
-     * @param checkedAt   time the scan completed
-     * @param differences unmatched invoices in invoice number order
-     */
-    record Report(Instant checkedAt, List<Difference> differences) {
-    }
-
     private final JdbcClient database;
     private volatile @Nullable Report latest;
 
@@ -55,8 +35,8 @@ class InvoiceReconciliation {
     @ChronelScheduled(name = "reconcile", cron = "* * * * * *")
     public void reconcile() {
         final var differences = database.sql("""
-                select number, amount, paid, amount - paid as outstanding
-                from demo_invoice where amount <> paid order by number
+                SELECT number, amount, paid, amount - paid AS outstanding
+                FROM demo_invoice WHERE amount <> paid ORDER BY number
                 """).query(Difference.class).list();
         latest = new Report(Instant.now(), List.copyOf(differences));
         JobLog.info("Reconciliation completed");
@@ -69,5 +49,25 @@ class InvoiceReconciliation {
      */
     @Nullable Report latest() {
         return latest;
+    }
+
+    /**
+     * Describes an invoice whose payment differs from the billed amount.
+     *
+     * @param number      invoice number
+     * @param amount      amount billed in BRL
+     * @param paid        payments recorded in BRL
+     * @param outstanding billed amount minus recorded payments
+     */
+    record Difference(long number, BigDecimal amount, BigDecimal paid, BigDecimal outstanding) {
+    }
+
+    /**
+     * Captures the result of one scan so readers see a consistent list and timestamp.
+     *
+     * @param checkedAt   time the scan completed
+     * @param differences unmatched invoices in invoice number order
+     */
+    record Report(Instant checkedAt, List<Difference> differences) {
     }
 }

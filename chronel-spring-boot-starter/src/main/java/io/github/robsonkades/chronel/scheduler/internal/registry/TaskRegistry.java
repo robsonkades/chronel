@@ -1,5 +1,6 @@
 package io.github.robsonkades.chronel.scheduler.internal.registry;
 
+import java.io.Writer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,8 @@ import io.github.robsonkades.chronel.scheduler.exception.InvalidTaskPayloadExcep
 import io.github.robsonkades.chronel.scheduler.exception.TaskRegistryException;
 import io.github.robsonkades.chronel.scheduler.exception.UnregisteredTaskException;
 import io.github.robsonkades.chronel.scheduler.internal.Claim;
+import io.github.robsonkades.chronel.scheduler.internal.Schedules;
+import io.github.robsonkades.chronel.scheduler.internal.WorkerLimits;
 
 /**
  * Discovers task definitions once all eager singletons are available. Publishes all
@@ -51,6 +54,8 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      * Payload bound measured in Java string units on both write and read.
      */
     private final int maxPayloadChars;
+    /** Capacity shared by all workers using this registry. */
+    private final WorkerLimits limits;
     /**
      * Immutable lookup snapshot, absent until singleton discovery succeeds.
      */
@@ -64,17 +69,25 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      * @param mapper      host mapper whose codecs are retained for payloads
      * @throws ChronelConfigurationException if the configured character limit is not positive
      */
-    public TaskRegistry(final ConfigurableListableBeanFactory beans, final Environment environment, final ObjectMapper mapper) {
+    public TaskRegistry(
+            final ConfigurableListableBeanFactory beans,
+            final Environment environment,
+            final ObjectMapper mapper
+    ) {
         this.beans = beans;
         this.environment = environment;
         maxPayloadChars = environment.getProperty("chronel.payload.max-chars", Integer.class, 1_048_576);
         if (maxPayloadChars <= 0) {
             throw new ChronelConfigurationException("chronel.payload.max-chars must be positive");
         }
+        limits = new WorkerLimits(environment, maxPayloadChars);
         // Keep application codecs but never inherit global Java class selection for stored data.
         final var builder = mapper.rebuild();
         this.mapper = builder
-                .annotationIntrospector(AnnotationIntrospector.pair(new PayloadTypes(), builder.annotationIntrospector()))
+                .annotationIntrospector(AnnotationIntrospector.pair(
+                        new PayloadTypes(),
+                        builder.annotationIntrospector()
+                ))
                 .deactivateDefaultTyping()
                 .polymorphicTypeValidator(BasicPolymorphicTypeValidator.builder().build())
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -128,6 +141,25 @@ public final class TaskRegistry implements SmartInitializingSingleton {
     }
 
     /**
+     * Keeps arbitrary application code outside shared completion locks.
+     *
+     * @param name registered definition name
+     * @return whether successful handlers may join a completion group
+     */
+    public boolean allowsBatch(final String name) {
+        return !(get(name) instanceof Task.Recurring task) || Schedules.builtIn(task.schedule());
+    }
+
+    /**
+     * Exposes the admission policy for this registry.
+     *
+     * @return the shared worker budgets
+     */
+    public WorkerLimits limits() {
+        return limits;
+    }
+
+    /**
      * Enumerates definitions available for submission, control and local execution.
      *
      * @return an immutable view of registered names
@@ -154,7 +186,9 @@ public final class TaskRegistry implements SmartInitializingSingleton {
      * @param slots     permits for this task name, absent when unrestricted
      */
     public record Route(String scheduler, @Nullable Semaphore slots) {
-        /** Shared route for task beans and methods without explicit settings. */
+        /**
+         * Shared route for task beans and methods without explicit settings.
+         */
         private static final Route DEFAULT = new Route("", null);
 
         /**
@@ -201,16 +235,67 @@ public final class TaskRegistry implements SmartInitializingSingleton {
         if (!task.inputType().isInstance(input)) {
             throw new InvalidTaskPayloadException("Invalid input for " + task.name());
         }
-        final var payload = mapper.writerFor(task.inputType()).writeValueAsString(input);
-        checkSize(payload);
+        final var output = new PayloadWriter(maxPayloadChars);
+        mapper.writerFor(task.inputType()).writeValue(output, input);
+        final var payload = output.json.toString();
         if ("null".equals(payload)) {
             throw new InvalidTaskPayloadException("Missing task input");
         }
         return payload;
     }
 
+    /** Reject the overflowing chunk before copying it into the JSON buffer. */
+    private static final class PayloadWriter extends Writer {
+        /** Serialized chunks accepted so far. */
+        private final StringBuilder json = new StringBuilder();
+        /** Maximum serialized length in UTF-16 code units. */
+        private final int limit;
+
+        /**
+         * Creates an initially empty bounded destination.
+         *
+         * @param limit maximum JSON length
+         */
+        PayloadWriter(final int limit) {
+            this.limit = limit;
+        }
+
+        /**
+         * Checks remaining capacity before copying the next chunk.
+         *
+         * @param length number of incoming UTF-16 code units
+         */
+        private void check(final int length) {
+            if (length > limit - json.length()) {
+                throw new InvalidTaskPayloadException("Task payload exceeds chronel.payload.max-chars");
+            }
+        }
+
+        @Override
+        public void write(final char[] chars, final int offset, final int length) {
+            check(length);
+            json.append(chars, offset, length);
+        }
+
+        @Override
+        public void write(final String value, final int offset, final int length) {
+            check(length);
+            json.append(value, offset, offset + length);
+        }
+
+        @Override
+        public void flush() {
+            // The destination is in memory.
+        }
+
+        @Override
+        public void close() {
+            // No external resources.
+        }
+    }
+
     /**
-     * Checks the length after encoding and before decoding.
+     * Checks the length before decoding.
      *
      * @param payload JSON stored for this instance
      * @throws InvalidTaskPayloadException if the configured character limit is exceeded
@@ -275,10 +360,11 @@ public final class TaskRegistry implements SmartInitializingSingleton {
     /**
      * Publishes a consistent view of all three indexes after successful discovery.
      *
-     * @param byName     unique definitions keyed by persistent name
-     * @param byInput    all typed definitions grouped by exact runtime class
-     * @param routes     local execution settings keyed by definition name
+     * @param byName  unique definitions keyed by persistent name
+     * @param byInput all typed definitions grouped by exact runtime class
+     * @param routes  local execution settings keyed by definition name
      */
-    private record Index(Map<String, Task> byName, Map<Class<?>, List<Task.OneTime<?>>> byInput, Map<String, Route> routes) {
+    private record Index(Map<String, Task> byName, Map<Class<?>, List<Task.OneTime<?>>> byInput,
+                         Map<String, Route> routes) {
     }
 }

@@ -26,7 +26,13 @@
   deadlines. Simultaneous wakeups share a pending signal. Idle waits have up to 10% jitter.
 - Heartbeats and completions require a live token. Recovery charges an expired attempt
   against the retry budget. A former owner may already have caused an external effect.
-  Make handlers idempotent. Interruption is cooperative.
+  Make handlers idempotent. Interruption is cooperative. The local monotonic deadline runs from the start
+  of acquisition or the last confirmed renewal request. An exception or stalled JDBC call cannot extend it.
+  At expiry the worker requests interruption, stops renewing, skips acknowledgement and retains the slot
+  until the handler returns. Deduplicate external effects using a stable operation ID. Tokens change on retries.
+- Idle selections with `maxConcurrency` space out queries up to `chronel.poll-interval`. A local submission
+  or resume invalidates that name's idle delay after commit. Poll failures use randomized exponential backoff
+  capped at 30 s. Only shutdown can shorten this wait.
 - Retries retain the original payload and nominal time. Exhaustion pauses one-time work
   until an explicit resume. A recurring instance advances and resets its budget.
   If recovery exhausts the budget and cannot calculate a valid next time,

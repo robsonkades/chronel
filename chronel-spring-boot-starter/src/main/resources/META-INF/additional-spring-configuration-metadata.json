@@ -17,6 +17,35 @@
       "type": "java.lang.Boolean",
       "description": "Start a worker in this application instance.",
       "defaultValue": true
+    },
+    {
+      "name": "chronel.payload.max-in-flight-chars",
+      "type": "java.lang.Long",
+      "description": "Shared UTF-16 character budget for reserved and active payloads. Zero disables the budget.",
+      "defaultValue": 0
+    },
+    {
+      "name": "chronel.renewal-concurrency",
+      "type": "java.lang.Integer",
+      "description": "Maximum concurrent lease renewals for workers sharing the task registry.",
+      "defaultValue": 4
+    },
+    {
+      "name": "chronel.recovery-batch-size",
+      "type": "java.lang.Integer",
+      "description": "Maximum number of expired candidates per recovery transaction.",
+      "defaultValue": 32
+    },
+    {
+      "name": "chronel.retry-jitter",
+      "type": "java.time.Duration",
+      "description": "Maximum random delay added after a failed or expired attempt, in whole milliseconds.",
+      "defaultValue": "0s"
+    },
+    {
+      "name": "chronel.execution-timeouts",
+      "type": "java.util.Map<java.lang.String,java.time.Duration>",
+      "description": "Cooperative handler timeout by task name. Omit a name to leave its execution time unlimited."
     }
   ]
 }

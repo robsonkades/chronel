@@ -60,10 +60,14 @@ class ScheduleTest {
         final var due = Instant.parse("2028-02-01T00:00:00Z");
         final var completed = due.plusMillis(35);
         final var interval = Duration.ofMillis(7).plusNanos(42);
-        assertThat(Schedules.decode(Schedules.encode(Schedule.fixedRate(interval))).next(due, completed)).isEqualTo(due.plus(interval.multipliedBy(5)));
-        assertThat(Schedules.decode(Schedules.encode(Schedule.fixedDelay(interval))).next(due, completed)).isEqualTo(completed.plus(interval));
+        assertThat(Schedules
+                .decode(Schedules.encode(Schedule.fixedRate(interval)))
+                .next(due, completed)).isEqualTo(due.plus(interval.multipliedBy(5)));
+        assertThat(Schedules.decode(Schedules.encode(Schedule.fixedDelay(interval))).next(due, completed)).isEqualTo(
+                completed.plus(interval));
         final var cron = Schedule.cron("0 0 9 L * ?", ZoneId.of("America/Sao_Paulo"));
-        assertThat(Schedules.decode(Schedules.encode(cron)).next(due, completed)).isEqualTo(Instant.parse("2028-02-29T12:00:00Z"));
+        assertThat(Schedules.decode(Schedules.encode(cron)).next(due, completed)).isEqualTo(Instant.parse(
+                "2028-02-29T12:00:00Z"));
     }
 
     @DisplayName("Rejects intervals shorter than one millisecond")
@@ -87,7 +91,9 @@ class ScheduleTest {
     @DisplayName("Rejects invalid cron expressions during registration")
     @Test
     void invalidCronFailsAtRegistration() {
-        assertThatThrownBy(() -> Schedule.cron("broken", ZoneOffset.UTC)).isInstanceOf(InvalidScheduleException.class).hasCauseInstanceOf(InvalidCronExpressionException.class);
+        assertThatThrownBy(() -> Schedule.cron("broken", ZoneOffset.UTC))
+                .isInstanceOf(InvalidScheduleException.class)
+                .hasCauseInstanceOf(InvalidCronExpressionException.class);
     }
 
     @DisplayName("Rejects impossible calendar dates when computing the next occurrence")
@@ -95,6 +101,8 @@ class ScheduleTest {
     void impossibleDateDoesNotProduceARecurringExecution() {
         final var cron = Schedule.cron("0 0 9 31 FEB *", ZoneOffset.UTC);
         final var due = Instant.parse("2028-02-01T00:00:00Z");
-        assertThatThrownBy(() -> cron.next(due, due)).isInstanceOf(InvalidScheduleException.class).hasMessageContaining("No future match");
+        assertThatThrownBy(() -> cron.next(due, due))
+                .isInstanceOf(InvalidScheduleException.class)
+                .hasMessageContaining("No future match");
     }
 }

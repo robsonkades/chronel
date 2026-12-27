@@ -1,5 +1,6 @@
 package io.github.robsonkades.chronel.scheduler.internal.worker;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.core.env.StandardEnvironment;
 import tools.jackson.databind.ObjectMapper;
 
+import io.github.robsonkades.chronel.scheduler.ChronelProperties;
 import io.github.robsonkades.chronel.scheduler.ChronelTask;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 import io.github.robsonkades.chronel.scheduler.internal.Claim;
@@ -36,7 +38,9 @@ class SchedulerPoolTest {
     }
 
     private SchedulerPool.Selection selection(final TaskRegistry registry, final TaskStore store) {
-        return SchedulerPool.prepare(new SchedulerResolver(beans), registry, store, NoOpChronelMetrics.INSTANCE, 1024).getFirst();
+        return SchedulerPool
+                .prepare(new SchedulerResolver(beans), registry, store, NoOpChronelMetrics.INSTANCE, 1024)
+                .getFirst();
     }
 
     @Test
@@ -58,7 +62,9 @@ class SchedulerPoolTest {
             verifyNoInteractions(peerStore);
             throw new IllegalStateException("Acquisition failed");
         });
-        assertThatThrownBy(() -> first.acquire(store, worker, 512)).isInstanceOf(IllegalStateException.class).hasMessage("Acquisition failed");
+        assertThatThrownBy(() -> first.acquire(store, worker, 512))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Acquisition failed");
         when(peerStore.acquire(other, 2)).thenReturn(List.of(claim));
         assertThat(peer.acquire(peerStore, other, 512)).containsExactly(claim);
         assertThat(first.acquire(store, worker, 512)).isEmpty();
@@ -83,5 +89,38 @@ class SchedulerPoolTest {
         }
         assertThat(registry.route("invoice").slots()).isNull();
         verifyNoMoreInteractions(store);
+    }
+
+    @Test
+    void aDirectPoolHonoursTheBackoffBeforeTryingAnotherGrant() {
+        final var store = mock(TaskStore.class);
+        final var selection = selection(new InvoiceTask(_ -> {}).registry, store);
+        final var minute = Duration.ofMinutes(1);
+        selection.pool().backoff(new ChronelProperties(
+                minute, minute, minute.multipliedBy(2), minute, 1, 1, 1,
+                ChronelProperties.Acquisition.AUTO
+        ));
+        assertThat(selection.acquire(store, UUID.randomUUID(), 1)).isEmpty();
+        verifyNoInteractions(store);
+    }
+
+    @Test
+    void repeatedEmptyPollsBackOffUntilRemoteRediscoveryOrALocalCommit() {
+        final var signal = new PollSignal();
+        final var counter = signal.watch("mail");
+        final var idle = new SchedulerPool.IdleSelection(counter, 4_000_000);
+        long now = 1;
+        for (final int delay : new int[]{1, 2, 4, 4}) {
+            assertThat(idle.deferred(now)).isFalse();
+            idle.queried(now, true);
+            now += delay * 1_000_000L;
+            assertThat(idle.deferred(now - 1)).isTrue();
+        }
+        assertThat(idle.deferred(now)).isFalse();
+        counter.incrementAndGet(); // The local commit races with the empty database response.
+        idle.queried(now, true);
+        assertThat(idle.deferred(now + 1)).isFalse();
+        idle.queried(now + 2, false);
+        assertThat(idle.deferred(now + 3)).isFalse();
     }
 }

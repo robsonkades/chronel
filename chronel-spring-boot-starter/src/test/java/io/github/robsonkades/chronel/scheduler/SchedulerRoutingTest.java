@@ -142,12 +142,19 @@ class SchedulerRoutingTest {
             final var pending = scheduler.enqueue(new Refund(2));
             scheduler.enqueue(new Payment(0));
             assertThat(jobs.next()).startsWith("0:payments-");
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_id=? and not picked and version=0", Integer.class, pending.id())).isOne();
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where task_id=? and not picked and version=0",
+                    Integer.class,
+                    pending.id()
+            )).isOne();
         } finally {
             jobs.releaseRefund.countDown();
         }
         assertThat(jobs.next()).startsWith("refund-2:payments-");
-        await().untilAsserted(() -> assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name='refund' and picked", Integer.class)).isZero());
+        await().untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "select count(*) from chronel_task where task_name='refund' and picked",
+                Integer.class
+        )).isZero());
     }
 
     @DisplayName("Shares capacity across aliases of a saturated pool and keeps other pools available")
@@ -170,13 +177,19 @@ class SchedulerRoutingTest {
             jdbc.update("update chronel_task set execution_time=? where task_name='report'", Instant.EPOCH);
             scheduler.enqueue(new Message("ready"));
             assertThat(jobs.next()).startsWith("ready:default-");
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where picked and task_name in " + "('payment','report')", Integer.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where picked and task_name in " + "('payment','report')",
+                    Integer.class
+            )).isEqualTo(2);
             jobs.permits.release();
             assertThat(jobs.next()).startsWith("report:payments-");
         } finally {
             jobs.permits.release(2);
         }
-        await().untilAsserted(() -> assertThat(jdbc.queryForObject("select count(*) from chronel_task where picked", Integer.class)).isZero());
+        await().untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "select count(*) from chronel_task where picked",
+                Integer.class
+        )).isZero());
     }
 
     @DisplayName("Releases rejected claims and preserves both the retry budget and the typed recurrence")
@@ -231,7 +244,9 @@ class SchedulerRoutingTest {
         try {
             assertThat(blocked.await(3, TimeUnit.SECONDS)).isTrue();
             final var key = scheduler.enqueue(new Payment(0));
-            await().atMost(Duration.ofSeconds(3)).until(() -> !pool.getScheduledThreadPoolExecutor().getQueue().isEmpty());
+            await()
+                    .atMost(Duration.ofSeconds(3))
+                    .until(() -> !pool.getScheduledThreadPoolExecutor().getQueue().isEmpty());
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 executor.submit(() -> worker.stop()).get(3, TimeUnit.SECONDS);
             }
@@ -271,14 +286,23 @@ class SchedulerRoutingTest {
                     final var pending = scheduler.enqueue(new Payment(0));
                     jobs.stop.countDown();
                     stopped.get(5, TimeUnit.SECONDS);
-                    assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_id=? and not picked" + " and version=0", Integer.class, pending.id())).isOne();
+                    assertThat(jdbc.queryForObject(
+                            "select count(*) from chronel_task where task_id=? and not picked" + " and version=0",
+                            Integer.class,
+                            pending.id()
+                    )).isOne();
                     scheduler.pause(pending);
                 } finally {
                     jobs.stop.countDown();
                 }
             }
-            assertThat(pool.submit(() -> Thread.currentThread().getName()).get(2, TimeUnit.SECONDS)).startsWith("payments-");
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_id=?", Integer.class, key.id())).isZero();
+            assertThat(pool.submit(() -> Thread.currentThread().getName()).get(2, TimeUnit.SECONDS)).startsWith(
+                    "payments-");
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where task_id=?",
+                    Integer.class,
+                    key.id()
+            )).isZero();
         } finally {
             jobs.stop.countDown();
             worker.start();

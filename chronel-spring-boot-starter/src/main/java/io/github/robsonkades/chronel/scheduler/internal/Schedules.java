@@ -84,7 +84,12 @@ public final class Schedules {
         try {
             return new Cron(CronExpression.parse(expression), Objects.requireNonNull(zone, "zone"));
         } catch (final InvalidCronExpressionException cause) {
-            throw new InvalidScheduleException(Objects.requireNonNullElse(cause.getMessage(), "Invalid cron expression"), cause);
+            throw new InvalidScheduleException(
+                    Objects.requireNonNullElse(
+                            cause.getMessage(),
+                            "Invalid cron expression"
+                    ), cause
+            );
         }
     }
 
@@ -125,6 +130,16 @@ public final class Schedules {
     }
 
     /**
+     * Identifies schedules that can safely run inside a shared completion transaction.
+     *
+     * @param schedule definition to classify
+     * @return whether Chronel supplies the implementation
+     */
+    public static boolean builtIn(final Schedule schedule) {
+        return schedule instanceof Rate || schedule instanceof Delay || schedule instanceof Cron;
+    }
+
+    /**
      * Encodes the rule tag followed by its ISO duration or its zone and cron expression.
      *
      * @param schedule rule for computing the next due time
@@ -136,7 +151,8 @@ public final class Schedules {
             case Rate rate -> "rate " + rate.interval();
             case Delay delay -> "delay " + delay.delay();
             case Cron cron -> "cron " + cron.zone().getId() + " " + cron.expression();
-            default -> throw new InvalidScheduleException("scheduleRecurring requires Schedule.cron, Schedule.fixedRate or Schedule.fixedDelay");
+            default -> throw new InvalidScheduleException(
+                    "scheduleRecurring requires Schedule.cron, Schedule.fixedRate or Schedule.fixedDelay");
         };
         checkLength(value);
         return value;

@@ -57,9 +57,14 @@ import io.github.robsonkades.chronel.scheduler.exception.ChronelConfigurationExc
  * @param startupDelay      Non-negative delay after registration before polling and recovery begin.
  */
 @ConfigurationProperties("chronel")
-public record ChronelProperties(@DefaultValue("1s") Duration pollInterval, @DefaultValue("10s") Duration heartbeatInterval, @DefaultValue("60s") Duration leaseDuration,
-                                @DefaultValue("30s") Duration retryDelay, @DefaultValue("3") int maxAttempts, @DefaultValue("4") int workers, @DefaultValue("4") int batchSize,
-                                @DefaultValue("AUTO") Acquisition acquisition, @DefaultValue("false") boolean batchCompletions, @DefaultValue("0s") Duration startupDelay) {
+public record ChronelProperties(@DefaultValue("1s") Duration pollInterval,
+                                @DefaultValue("10s") Duration heartbeatInterval,
+                                @DefaultValue("60s") Duration leaseDuration,
+                                @DefaultValue("30s") Duration retryDelay, @DefaultValue("3") int maxAttempts,
+                                @DefaultValue("4") int workers, @DefaultValue("4") int batchSize,
+                                @DefaultValue("AUTO") Acquisition acquisition,
+                                @DefaultValue("false") boolean batchCompletions,
+                                @DefaultValue("0s") Duration startupDelay) {
     /**
      * Creates settings with immediate startup and individual completions.
      *
@@ -83,7 +88,17 @@ public record ChronelProperties(@DefaultValue("1s") Duration pollInterval, @Defa
             final int batchSize,
             final Acquisition acquisition
     ) {
-        this(pollInterval, heartbeatInterval, leaseDuration, retryDelay, maxAttempts, workers, batchSize, acquisition, false);
+        this(
+                pollInterval,
+                heartbeatInterval,
+                leaseDuration,
+                retryDelay,
+                maxAttempts,
+                workers,
+                batchSize,
+                acquisition,
+                false
+        );
     }
 
     /**
@@ -111,7 +126,18 @@ public record ChronelProperties(@DefaultValue("1s") Duration pollInterval, @Defa
             final Acquisition acquisition,
             final boolean batchCompletions
     ) {
-        this(pollInterval, heartbeatInterval, leaseDuration, retryDelay, maxAttempts, workers, batchSize, acquisition, batchCompletions, Duration.ZERO);
+        this(
+                pollInterval,
+                heartbeatInterval,
+                leaseDuration,
+                retryDelay,
+                maxAttempts,
+                workers,
+                batchSize,
+                acquisition,
+                batchCompletions,
+                Duration.ZERO
+        );
     }
 
     /**
@@ -131,7 +157,8 @@ public record ChronelProperties(@DefaultValue("1s") Duration pollInterval, @Defa
             throw new ChronelConfigurationException("chronel.lease-duration must span at least two heartbeats");
         }
         if (maxAttempts < 1 || workers < 1 || batchSize < 1) {
-            throw new ChronelConfigurationException("chronel.max-attempts, chronel.workers and chronel.batch-size must be positive");
+            throw new ChronelConfigurationException(
+                    "chronel.max-attempts, chronel.workers and chronel.batch-size must be positive");
         }
     }
 

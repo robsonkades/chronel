@@ -1,12 +1,15 @@
 package io.github.robsonkades.chronel.scheduler.internal.persistence;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -126,11 +129,13 @@ public class TaskStore {
      * Ownership is checked again after all matching rows have been locked.
      *
      * @param claims attempts whose handlers completed successfully
-     * @return tokens confirmed by this transaction, excluding lost or expired claims
+     * @return tokens confirmed by this transaction, excluding lost, expired or invalid recurrences
      * @throws TaskPersistenceException if the gateway does not support batch completion
      */
     public Set<UUID> completeBatch(final List<Claim> claims) {
-        final var batch = gateway.batch().orElseThrow(() -> new TaskPersistenceException("Batch completion unavailable"));
+        final var batch = gateway
+                .batch()
+                .orElseThrow(() -> new TaskPersistenceException("Batch completion unavailable"));
         final var locked = batch.lockAll(claims);
         if (locked.isEmpty()) {
             return Set.of();
@@ -146,11 +151,19 @@ public class TaskStore {
                 continue;
             }
             final var claim = row.claim();
-            final var schedule = schedule(claim.key(), row.recurrence());
-            if (schedule != null) {
-                rearm.add(new Batch.Rearm(claim, nextTime(claim.key(), schedule, row.scheduled(), now)));
-            } else {
-                delete.add(claim);
+            try {
+                final var schedule = schedule(claim.key(), row.recurrence());
+                if (schedule != null) {
+                    rearm.add(new Batch.Rearm(claim, nextTime(claim.key(), schedule, row.scheduled(), now)));
+                } else {
+                    delete.add(claim);
+                }
+            } catch (final InvalidScheduleException | ScheduleExecutionException | DateTimeException
+                           | ArithmeticException invalid) {
+                // Leave just this claim to expire. Recovery owns attempt accounting and exhaustion.
+                LOG.error("Cannot advance {}, leaving for recovery ({})",
+                        claim.key().name(), invalid.getClass().getName());
+                continue;
             }
             completed.add(claim.token());
         }
@@ -263,11 +276,24 @@ public class TaskStore {
             return 0;
         }
         final var cutoff = gateway.now().minus(properties.leaseDuration());
-        int recovered = 0;
-        for (final var key : gateway.expired(cutoff, properties.workers())) {
+        final var keys = gateway.expired(cutoff, registry.limits().recoveryBatchSize());
+        if (keys.isEmpty()) {
+            return 0;
+        }
+        final var locked = new ArrayList<LockedTask>(keys.size());
+        // A candidate can appear twice in a limited H2 index scan. Never apply a locked version twice.
+        for (final var key : new LinkedHashSet<>(keys)) {
             final var task = gateway.lock(key);
-            final var now = gateway.now();
-            if (task != null && task.expired(now.minus(properties.leaseDuration()))) {
+            if (task != null) {
+                locked.add(task);
+            }
+        }
+        // All rows are stable. Use one fresh database clock reading after the last lock.
+        final var now = gateway.now();
+        final var threshold = now.minus(properties.leaseDuration());
+        int recovered = 0;
+        for (final var task : locked) {
+            if (task.expired(threshold)) {
                 finish(task, now, Outcome.EXPIRED);
                 recovered++;
             }
@@ -286,7 +312,9 @@ public class TaskStore {
     private void finish(final LockedTask task, final Instant now, final Outcome outcome) {
         final var succeeded = outcome == Outcome.SUCCESS;
         if (!succeeded && task.failures() + 1 < properties.maxAttempts()) {
-            gateway.retry(task, now, now.plus(properties.retryDelay()));
+            final long jitter = registry.limits().retryJitterMillis();
+            final long extra = jitter == 0 ? 0 : ThreadLocalRandom.current().nextLong(jitter + 1);
+            gateway.retry(task, now, now.plus(properties.retryDelay()).plusMillis(extra));
             return;
         }
         final Instant next;
@@ -301,7 +329,11 @@ public class TaskStore {
             }
             // Only schedule evaluation is isolated. Database failures must still roll back the page.
             // An exhausted, invalid recurrence must leave the expiry scan even with a page size of one.
-            LOG.error("Cannot advance expired task {}, pausing for intervention ({})", task.key().name(), invalidSchedule.getClass().getName());
+            LOG.error(
+                    "Cannot advance expired task {}, pausing for intervention ({})",
+                    task.key().name(),
+                    invalidSchedule.getClass().getName()
+            );
             gateway.exhaust(task, now);
             return;
         }

@@ -17,7 +17,8 @@ import io.github.robsonkades.chronel.scheduler.TaskKey;
  * @param version       expected version for the next conditional write
  * @param recurrence    encoded payload schedule, or {@code null} when absent
  */
-public record LockedTask(TaskKey key, Instant scheduledTime, boolean paused, int failures, @Nullable Instant heartbeat, long version, @Nullable String recurrence) {
+public record LockedTask(TaskKey key, Instant scheduledTime, boolean paused, int failures, @Nullable Instant heartbeat,
+                         long version, @Nullable String recurrence) {
     /**
      * Checks that the current claim has a heartbeat strictly newer than the cutoff.
      *

@@ -116,7 +116,10 @@ public final class MicrometerChronelMetrics implements ChronelMetrics {
             acquisition = meters.timer("chronel.acquisition.duration", tags);
             meters.gauge("chronel.pool.active", tags, active);
             Gauge.builder("chronel.pool.capacity", capacity::getAsInt).tags(tags).register(meters);
-            Gauge.builder("chronel.pool.available", () -> Math.max(0, capacity.getAsInt() - active.get())).tags(tags).register(meters);
+            Gauge
+                    .builder("chronel.pool.available", () -> Math.max(0, capacity.getAsInt() - active.get()))
+                    .tags(tags)
+                    .register(meters);
         }
 
         /**
@@ -137,6 +140,11 @@ public final class MicrometerChronelMetrics implements ChronelMetrics {
         @Override
         public void rejected(final String name) {
             record(() -> task(name).rejected.increment());
+        }
+
+        @Override
+        public void timedOut(final String name) {
+            record(() -> task(name).timeouts.increment());
         }
 
         @Override
@@ -196,6 +204,8 @@ public final class MicrometerChronelMetrics implements ChronelMetrics {
          * Handoffs rejected before execution by the target scheduler.
          */
         private final Counter rejected;
+        /** Execution deadlines reached, independently of the eventual handler outcome. */
+        private final Counter timeouts;
 
         /**
          * Registers both execution outcomes under the same definition and scheduler.
@@ -210,6 +220,7 @@ public final class MicrometerChronelMetrics implements ChronelMetrics {
             delay = meters.timer("chronel.tasks.delay", tags);
             retries = meters.counter("chronel.tasks.retries", tags);
             rejected = meters.counter("chronel.tasks.rejected", tags);
+            timeouts = meters.counter("chronel.tasks.timeouts", tags);
         }
 
         /**

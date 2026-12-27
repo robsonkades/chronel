@@ -84,7 +84,7 @@ public final class SqlServerQueries {
             update t set picked=1,picked_by=@worker,last_heartbeat=@heartbeat,version=t.version+1,
                 claim_token=convert(uniqueidentifier,substring(?,(d.slot-1)*36+1,36))
             output d.slot,inserted.task_name,inserted.task_id,inserted.payload,
-                inserted.execution_time,inserted.consecutive_failures
+                inserted.execution_time,inserted.consecutive_failures%s
             from @due d join chronel_task t%s on t.task_name=d.name and t.task_id=d.id and t.version=d.version
             where t.paused=0 and t.picked=0%s option (force order,loop join,maxdop 1);
             if @@rowcount<>@expected throw 50001,'Incomplete task grant',1;
@@ -145,7 +145,10 @@ public final class SqlServerQueries {
     /**
      * Rearms striped recurrences using typed due times from the input page.
      */
-    public static final String STRIPED_REARM = REARM.formatted(PACKED.formatted(", due datetimeoffset(6) '$[5]'"), LANE_MATCH);
+    public static final String STRIPED_REARM = REARM.formatted(
+            PACKED.formatted(", due datetimeoffset(6) '$[5]'"),
+            LANE_MATCH
+    );
     /**
      * Deletes matching one-time attempts in the striped layout.
      */
@@ -176,9 +179,17 @@ public final class SqlServerQueries {
      */
     public static String grant(final int nameCount, final boolean snapshotReads) {
         if (snapshotReads && nameCount == 1) {
-            return GRANT_HEADER + FIRST_DUE + SELECT_DUE.formatted("execution_time >= @floor and task_name=@name") + WRITE_GRANT.formatted("", "");
+            return GRANT_HEADER + FIRST_DUE + SELECT_DUE.formatted("execution_time >= @floor and task_name=@name") + WRITE_GRANT.formatted(
+                    "",
+                    "",
+                    ""
+            );
         }
-        return GRANT_HEADER + SELECT_DUE.formatted("task_name in (" + TASKS.parameters(nameCount) + ")") + WRITE_GRANT.formatted("", "");
+        return GRANT_HEADER + SELECT_DUE.formatted("task_name in (" + TASKS.parameters(nameCount) + ")") + WRITE_GRANT.formatted(
+                "",
+                "",
+                ""
+        );
     }
 
     /**
@@ -190,7 +201,11 @@ public final class SqlServerQueries {
      */
     public static String registryGrant(final boolean striped) {
         if (!striped) {
-            return GRANT_HEADER + SELECT_DUE.formatted("task_name in (" + REGISTRY + ")") + WRITE_GRANT.formatted("", "");
+            return GRANT_HEADER + SELECT_DUE.formatted("task_name in (" + REGISTRY + ")") + WRITE_GRANT.formatted(
+                    "",
+                    "",
+                    ""
+            );
         }
         // Try the other lanes in the same round trip when the starting lane is empty.
         // Coordinate the first choice across JVMs. Rotate the phase each sweep so alternating
@@ -212,7 +227,7 @@ public final class SqlServerQueries {
                     set @lane=(@lane+1)&31;
                     set @remaining-=1;
                 end;
-                """ + WRITE_GRANT.formatted(" with (index(chronel_lane))", " and t.lane=@lane");
+                """ + WRITE_GRANT.formatted(",@lane", " with (index(chronel_lane))", " and t.lane=@lane");
     }
 
     /**
@@ -288,7 +303,12 @@ public final class SqlServerQueries {
      * @throws IllegalArgumentException if the count is below one
      */
     public static String rearm(final int count) {
-        return REARM.formatted("(values " + StandardSql.repeat("(" + KEY_AND_TOKEN + ",cast(? as datetimeoffset(6)))", count) + ") as c(name,id,token,due)", MATCH);
+        return REARM.formatted(
+                "(values " + StandardSql.repeat(
+                        "(" + KEY_AND_TOKEN + ",cast(? as datetimeoffset(6)))",
+                        count
+                ) + ") as c(name,id,token,due)", MATCH
+        );
     }
 
     /**
@@ -299,6 +319,11 @@ public final class SqlServerQueries {
      * @throws IllegalArgumentException if the count is below one
      */
     public static String delete(final int count) {
-        return DELETE.formatted("(values " + StandardSql.repeat("(" + KEY_AND_TOKEN + ")", count) + ") as c(name,id,token)", MATCH);
+        return DELETE.formatted(
+                "(values " + StandardSql.repeat(
+                        "(" + KEY_AND_TOKEN + ")",
+                        count
+                ) + ") as c(name,id,token)", MATCH
+        );
     }
 }

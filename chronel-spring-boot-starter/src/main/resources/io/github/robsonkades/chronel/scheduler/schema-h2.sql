@@ -19,11 +19,12 @@ CREATE TABLE IF NOT EXISTS chronel_task (
     PRIMARY KEY (task_name, task_id),
     CONSTRAINT chronel_ownership CHECK (
         (picked AND picked_by IS NOT NULL AND claim_token IS NOT NULL AND last_heartbeat IS NOT NULL)
-        OR (NOT picked AND picked_by IS NULL AND claim_token IS NULL AND last_heartbeat IS NULL)
-    )
+            OR (NOT picked AND picked_by IS NULL AND claim_token IS NULL AND last_heartbeat IS NULL)
+        )
 );
 
-ALTER TABLE chronel_task ADD COLUMN IF NOT EXISTS recurrence VARCHAR(65535) NULL;
+ALTER TABLE chronel_task
+    ADD COLUMN IF NOT EXISTS recurrence VARCHAR(65535) NULL;
 
 CREATE INDEX IF NOT EXISTS chronel_due ON chronel_task (picked, paused, execution_time, priority DESC, task_name, task_id);
 

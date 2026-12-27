@@ -2,7 +2,7 @@ package io.github.robsonkades.chronel.scheduler.internal.persistence.query;
 
 /**
  * MySQL statements for the standard InnoDB queue and the striped queue. Striped writes expand a JSON page into
- * typed keys and derive each lane from the task ID.
+ * typed keys and reuse the physical lane selected under lock.
  */
 public final class MySqlQueries {
     /**
@@ -61,9 +61,10 @@ public final class MySqlQueries {
                 slot for ordinality,
                 task_name varchar(128) character set ascii collate ascii_bin path '$[0]' error on error,
                 task_id varchar(128) character set ascii collate ascii_bin path '$[1]' error on error,
-                token char(36) character set ascii path '$[2]' error on error%s
+                token char(36) character set ascii path '$[2]' error on error,
+                lane int path '$[3]' error on error%s
             )) c straight_join chronel_task t force index (primary)
-              on t.lane=(crc32(c.task_id) & 31) and t.task_name=c.task_name and t.task_id=c.task_id
+              on t.lane=c.lane and t.task_name=c.task_name and t.task_id=c.task_id
             """;
     /**
      * Page projection for operations without a new due time.
@@ -88,7 +89,7 @@ public final class MySqlQueries {
     /**
      * Advances successful recurrences with per-row UTC due times.
      */
-    public static final String REARM = "update " + PAGE.formatted(", due datetime(6) path '$[3]' error on error") + OWNED + """
+    public static final String REARM = "update " + PAGE.formatted(", due datetime(6) path '$[4]' error on error") + OWNED + """
             set t.last_success=?,t.scheduled_time=c.due,t.execution_time=c.due,t.consecutive_failures=0,
                 t.picked=0,t.picked_by=null,t.claim_token=null,t.last_heartbeat=null,t.version=t.version+1
             """;

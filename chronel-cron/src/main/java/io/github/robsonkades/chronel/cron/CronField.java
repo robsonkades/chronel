@@ -50,11 +50,9 @@ abstract class CronField {
 
     private final Type type;
 
-
     protected CronField(final Type type) {
         this.type = type;
     }
-
 
     /**
      * Parse the given value into a seconds {@code CronField}, the first entry of a cron expression.
@@ -123,8 +121,11 @@ abstract class CronField {
         }
     }
 
-
-    private static CronField parseList(final String value, final Type type, final BiFunction<String, Type, CronField> parseFieldFunction) {
+    private static CronField parseList(
+            final String value,
+            final Type type,
+            final BiFunction<String, Type, CronField> parseFieldFunction
+    ) {
         Assert.hasLength(value, "Value must not be empty");
         final var fields = StringUtils.splitList(value);
         final var cronFields = new CronField[fields.length];
@@ -143,6 +144,10 @@ abstract class CronField {
         return result;
     }
 
+    @SuppressWarnings("unchecked")
+    protected static <T extends Temporal & Comparable<? super T>> T cast(final Temporal temporal) {
+        return (T) temporal;
+    }
 
     /**
      * Get the next or same {@link Temporal} in the sequence matching this
@@ -154,16 +159,9 @@ abstract class CronField {
      */
     public abstract <T extends Temporal & Comparable<? super T>> @Nullable T nextOrSame(final T temporal);
 
-
     protected Type type() {
         return this.type;
     }
-
-    @SuppressWarnings("unchecked")
-    protected static <T extends Temporal & Comparable<? super T>> T cast(final Temporal temporal) {
-        return (T) temporal;
-    }
-
 
     /**
      * Represents the type of cron field, i.e. seconds, minutes, hours,
@@ -171,7 +169,11 @@ abstract class CronField {
      */
     protected enum Type {
 
-        NANO(ChronoField.NANO_OF_SECOND, ChronoUnit.SECONDS), SECOND(ChronoField.SECOND_OF_MINUTE, ChronoUnit.MINUTES, ChronoField.NANO_OF_SECOND), MINUTE(
+        NANO(ChronoField.NANO_OF_SECOND, ChronoUnit.SECONDS), SECOND(
+                ChronoField.SECOND_OF_MINUTE,
+                ChronoUnit.MINUTES,
+                ChronoField.NANO_OF_SECOND
+        ), MINUTE(
                 ChronoField.MINUTE_OF_HOUR,
                 ChronoUnit.HOURS,
                 ChronoField.SECOND_OF_MINUTE,
@@ -197,7 +199,14 @@ abstract class CronField {
                 ChronoField.MINUTE_OF_HOUR,
                 ChronoField.SECOND_OF_MINUTE,
                 ChronoField.NANO_OF_SECOND
-        ), DAY_OF_WEEK(ChronoField.DAY_OF_WEEK, ChronoUnit.WEEKS, ChronoField.HOUR_OF_DAY, ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE, ChronoField.NANO_OF_SECOND);
+        ), DAY_OF_WEEK(
+                ChronoField.DAY_OF_WEEK,
+                ChronoUnit.WEEKS,
+                ChronoField.HOUR_OF_DAY,
+                ChronoField.MINUTE_OF_HOUR,
+                ChronoField.SECOND_OF_MINUTE,
+                ChronoField.NANO_OF_SECOND
+        );
 
         private final ChronoField field;
 
@@ -209,6 +218,16 @@ abstract class CronField {
             this.field = field;
             this.higherOrder = higherOrder;
             this.lowerOrders = lowerOrders;
+        }
+
+        private static ZonedDateTime startOfHour(final ZonedDateTime seed, final int hour) {
+            var local = seed.toLocalDate().atTime(hour, 0);
+            final var transition = seed.getZone().getRules().getTransition(local);
+            if (transition != null && transition.isGap()) {
+                // A partial hour can start at :30 or :45. Search from its first valid minute.
+                local = transition.getDateTimeAfter();
+            }
+            return ZonedDateTime.ofLocal(local, seed.getZone(), seed.getOffset());
         }
 
         /**
@@ -323,20 +342,9 @@ abstract class CronField {
             return adjusted;
         }
 
-        private static ZonedDateTime startOfHour(final ZonedDateTime seed, final int hour) {
-            var local = seed.toLocalDate().atTime(hour, 0);
-            final var transition = seed.getZone().getRules().getTransition(local);
-            if (transition != null && transition.isGap()) {
-                // A partial hour can start at :30 or :45. Search from its first valid minute.
-                local = transition.getDateTimeAfter();
-            }
-            return ZonedDateTime.ofLocal(local, seed.getZone(), seed.getOffset());
-        }
-
         @Override
         public String toString() {
             return this.field.toString();
         }
     }
-
 }

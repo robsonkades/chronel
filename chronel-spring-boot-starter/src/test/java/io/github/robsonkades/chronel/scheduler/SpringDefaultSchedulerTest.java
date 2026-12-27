@@ -29,7 +29,10 @@ class SpringDefaultSchedulerTest {
 
     @DisplayName("Routes unqualified handlers to the Spring Boot scheduler")
     @Test
-    void unqualifiedHandlerUsesTheBootScheduler(@Autowired final ChronelScheduler scheduler, @Autowired final ScheduledJobs jobs) throws InterruptedException {
+    void unqualifiedHandlerUsesTheBootScheduler(
+            @Autowired final ChronelScheduler scheduler,
+            @Autowired final ScheduledJobs jobs
+    ) throws InterruptedException {
         scheduler.enqueue("example");
         assertThat(jobs.threads.poll(5, TimeUnit.SECONDS)).startsWith("boot-scheduler-");
     }

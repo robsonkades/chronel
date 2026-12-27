@@ -58,13 +58,23 @@ class LateGrantTest {
             return claims;
         }).when(delayed).acquire(any(), anyInt());
 
-        final var worker = new TaskWorker(delayed, registry, properties, new PollSignal(), new DefaultListableBeanFactory(), NoOpChronelMetrics.INSTANCE);
+        final var worker = new TaskWorker(
+                delayed,
+                registry,
+                properties,
+                new PollSignal(),
+                new DefaultListableBeanFactory(),
+                NoOpChronelMetrics.INSTANCE
+        );
         final var invoice = new Invoice(42);
         final var key = scheduler.enqueue(invoice);
         worker.start();
         try {
             assertThat(acquired.await(3, TimeUnit.SECONDS)).isTrue();
-            final var replacement = await().atMost(Duration.ofSeconds(5)).until(() -> store.acquire(UUID.randomUUID()), java.util.Optional::isPresent).orElseThrow();
+            final var replacement = await()
+                    .atMost(Duration.ofSeconds(5))
+                    .until(() -> store.acquire(UUID.randomUUID()), java.util.Optional::isPresent)
+                    .orElseThrow();
             registry.execute(replacement);
             assertThat(store.complete(replacement, true)).isTrue();
             assertThat(store.exists(key)).isFalse();

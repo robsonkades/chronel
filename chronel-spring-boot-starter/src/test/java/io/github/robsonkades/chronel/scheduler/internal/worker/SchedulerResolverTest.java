@@ -30,7 +30,9 @@ class SchedulerResolverTest {
         final var only = new ThreadPoolTaskScheduler();
         beans.registerSingleton("custom", only);
         assertThat(resolver.resolve("")).isSameAs(only);
-        assertThatThrownBy(() -> resolver.resolve("missing")).isInstanceOf(NoSuchBeanDefinitionException.class).hasMessageContaining("missing");
+        assertThatThrownBy(() -> resolver.resolve("missing"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class)
+                .hasMessageContaining("missing");
     }
 
     @DisplayName("Prefers the primary bean over the conventionally named scheduler")

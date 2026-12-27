@@ -51,7 +51,10 @@ class TaskWorkerCapacityQualityTest {
                 assertThat(id).as("handler start %d", count).isNotNull().isBetween(0, TASKS - 1);
                 assertThat(started.add(id)).as("unique input %d", id).isTrue();
                 if (count >= CAPACITY) {
-                    final var picked = jdbc.queryForObject("select count(*) from chronel_task where picked", Integer.class);
+                    final var picked = jdbc.queryForObject(
+                            "select count(*) from chronel_task where picked",
+                            Integer.class
+                    );
                     assertThat(picked).isEqualTo(CAPACITY);
                     gate.permits.release();
                 }
@@ -61,7 +64,10 @@ class TaskWorkerCapacityQualityTest {
         }
 
         await().untilAsserted(() -> {
-            final var pending = jdbc.queryForList("select task_id from chronel_task where task_name='gate'", String.class);
+            final var pending = jdbc.queryForList(
+                    "select task_id from chronel_task where task_name='gate'",
+                    String.class
+            );
             assertThat(pending).isEmpty();
         });
         assertThat(gate.peak.get()).isEqualTo(CAPACITY);

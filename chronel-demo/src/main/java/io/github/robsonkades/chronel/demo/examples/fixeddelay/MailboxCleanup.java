@@ -26,6 +26,6 @@ class MailboxCleanup {
      */
     @ChronelScheduled(name = "cleanup-mailbox", fixedDelay = "1m")
     public void removeOldDeliveries() {
-        database.sql("delete from demo_delivery where delivered_at < current_timestamp - interval '1' day").update();
+        database.sql("DELETE FROM demo_delivery WHERE delivered_at < CURRENT_TIMESTAMP - INTERVAL '1' DAY").update();
     }
 }

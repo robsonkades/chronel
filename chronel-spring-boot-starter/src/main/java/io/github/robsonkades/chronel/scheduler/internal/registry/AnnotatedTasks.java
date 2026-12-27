@@ -34,7 +34,8 @@ final class AnnotatedTasks {
     /**
      * Finds either Chronel annotation before checking the handler signature.
      */
-    private static final ReflectionUtils.MethodFilter HANDLER = method -> method.isAnnotationPresent(ChronelTask.class) || method.isAnnotationPresent(ChronelScheduled.class);
+    private static final ReflectionUtils.MethodFilter HANDLER = method -> method.isAnnotationPresent(ChronelTask.class) || method.isAnnotationPresent(
+            ChronelScheduled.class);
 
     /**
      * Resolves placeholders at discovery time.
@@ -59,7 +60,10 @@ final class AnnotatedTasks {
      * @throws InvalidTaskDefinitionException if asynchronous execution or method modifiers violate the handler contract
      */
     private static Method invocableMethod(final Object bean, final Method method) {
-        if (AnnotatedElementUtils.hasAnnotation(method, Async.class) || AnnotatedElementUtils.hasAnnotation(AopUtils.getTargetClass(bean), Async.class)) {
+        if (AnnotatedElementUtils.hasAnnotation(
+                method,
+                Async.class
+        ) || AnnotatedElementUtils.hasAnnotation(AopUtils.getTargetClass(bean), Async.class)) {
             throw new InvalidTaskDefinitionException("Chronel requires a synchronous handler, remove @Async from " + method);
         }
         final var modifiers = method.getModifiers();
@@ -92,8 +96,8 @@ final class AnnotatedTasks {
     /**
      * Scans target methods and associates execution settings with their task names.
      *
-     * @param beans      application bean factory
-     * @param routes     destination for explicit routing and concurrency settings
+     * @param beans  application bean factory
+     * @param routes destination for explicit routing and concurrency settings
      * @return definitions backed by managed singleton instances
      */
     List<Task> discover(final ConfigurableListableBeanFactory beans, final Map<String, TaskRegistry.Route> routes) {
@@ -108,7 +112,9 @@ final class AnnotatedTasks {
                 final var task = definition(bean, method);
                 definitions.add(task);
                 final var typed = method.getAnnotation(ChronelTask.class);
-                final var qualifier = resolve(typed != null ? typed.scheduler() : method.getAnnotation(ChronelScheduled.class).scheduler());
+                final var qualifier = resolve(typed != null ? typed.scheduler() : method
+                        .getAnnotation(ChronelScheduled.class)
+                        .scheduler());
                 final var limit = typed == null ? 0 : typed.maxConcurrency();
                 if (!qualifier.isEmpty() || limit != 0) {
                     routes.put(task.name(), new TaskRegistry.Route(qualifier, limit));
@@ -138,13 +144,19 @@ final class AnnotatedTasks {
             if (typed.maxConcurrency() < 0) {
                 throw new InvalidTaskDefinitionException("maxConcurrency must be non-negative on " + method);
             }
-            return new Task.OneTime<>(resolve(typed.value()), inputType(method), value -> ReflectionUtils.invokeMethod(target, bean, value));
+            return new Task.OneTime<>(
+                    resolve(typed.value()),
+                    inputType(method),
+                    value -> ReflectionUtils.invokeMethod(target, bean, value)
+            );
         }
         if (method.getParameterCount() != 0) {
             throw new InvalidTaskDefinitionException("Expected a no-argument recurring method: " + method);
         }
         final var configuredName = resolve(recurring.name());
-        final var name = configuredName.isBlank() ? method.getDeclaringClass().getSimpleName() + "." + method.getName() : configuredName;
+        final var name = configuredName.isBlank() ? method
+                .getDeclaringClass()
+                .getSimpleName() + "." + method.getName() : configuredName;
         return new Task.Recurring(name, schedule(recurring, method), () -> ReflectionUtils.invokeMethod(target, bean));
     }
 

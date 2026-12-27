@@ -17,7 +17,9 @@ class DialectQueriesTest {
     void indexedRegistryBindsTheSameIdBeforeCutoffAndLimitForBothLookups() {
         final var selection = PostgresQueries.selection(Set.of("invoice"), true);
         for (final var sql : new String[]{selection.lockDue(), selection.expired()}) {
-            assertThat(sql).containsSubsequence("r.registry_id=?", "<= ?", "limit ?").doesNotContain("invoice", "any (");
+            assertThat(sql)
+                    .containsSubsequence("r.registry_id=?", "<= ?", "limit ?")
+                    .doesNotContain("invoice", "any (");
             assertThat(parameters(sql)).isEqualTo(3);
         }
     }
@@ -59,8 +61,16 @@ class DialectQueriesTest {
     @DisplayName("Binds task names and limits in the order required by MySQL and SQL Server")
     @Test
     void limitAndNamesFollowTheDriverBindingOrder() {
-        assertThat(MySqlQueries.lockDue(2, false)).containsSubsequence("execution_time <= ?", "task_name in (?,?)", "limit ?");
-        assertThat(SqlServerQueries.lockDue(2)).containsSubsequence("top (?)", "execution_time <= ?", "task_name in (cast(? as varchar(128)),cast(? as varchar(128)))");
+        assertThat(MySqlQueries.lockDue(2, false)).containsSubsequence(
+                "execution_time <= ?",
+                "task_name in (?,?)",
+                "limit ?"
+        );
+        assertThat(SqlServerQueries.lockDue(2)).containsSubsequence(
+                "top (?)",
+                "execution_time <= ?",
+                "task_name in (cast(? as varchar(128)),cast(? as varchar(128)))"
+        );
     }
 
     @DisplayName("Casts only key parameters and retains the SQL Server version check")
@@ -124,7 +134,9 @@ class DialectQueriesTest {
                 "t.version=d.version"
         );
         assertThat(SqlServerQueries.grant(1, false)).doesNotContain("@floor");
-        assertThat(SqlServerQueries.grant(2, true)).isEqualTo(SqlServerQueries.grant(2, false)).doesNotContain("@floor");
+        assertThat(SqlServerQueries.grant(2, true))
+                .isEqualTo(SqlServerQueries.grant(2, false))
+                .doesNotContain("@floor");
     }
 
     @DisplayName("Binds typed keys and tokens for each SQL Server batch entry")
@@ -139,7 +151,10 @@ class DialectQueriesTest {
         assertThat(parameters(delete)).isEqualTo(3 * size);
         assertThat(lock).contains("updlock", "order by c.slot", "t.picked=1");
         for (final var sql : new String[]{lock, rearm, delete}) {
-            assertThat(sql).contains("cast(? as varchar(128)),cast(? as varchar(128)),cast(? as uniqueidentifier)", "t.claim_token=c.token");
+            assertThat(sql).contains(
+                    "cast(? as varchar(128)),cast(? as varchar(128)),cast(? as uniqueidentifier)",
+                    "t.claim_token=c.token"
+            );
         }
         assertThat(rearm).contains("version=t.version+1").doesNotContain("t.picked=1");
         assertThat(delete).doesNotContain("t.picked=1");

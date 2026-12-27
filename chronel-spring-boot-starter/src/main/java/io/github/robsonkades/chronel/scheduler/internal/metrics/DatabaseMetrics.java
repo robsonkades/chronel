@@ -73,9 +73,17 @@ public final class DatabaseMetrics implements SmartLifecycle {
     @Override
     public synchronized void start() {
         if (sampler == null) {
-            final var executor = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("chronel-metrics").factory());
+            final var executor = Executors.newSingleThreadScheduledExecutor(Thread
+                    .ofVirtual()
+                    .name("chronel-metrics")
+                    .factory());
             sampler = executor;
-            executor.scheduleWithFixedDelay(() -> refresh(executor), 0, TimeUnit.NANOSECONDS.convert(interval), TimeUnit.NANOSECONDS);
+            executor.scheduleWithFixedDelay(
+                    () -> refresh(executor),
+                    0,
+                    TimeUnit.NANOSECONDS.convert(interval),
+                    TimeUnit.NANOSECONDS
+            );
         }
     }
 

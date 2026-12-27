@@ -42,7 +42,14 @@ class SharedConcurrencyTest {
         final var workers = new ArrayList<TaskWorker>();
         try {
             for (int i = 0; i < 4; i++) {
-                final var worker = new TaskWorker(store, registry, properties, new PollSignal(), beans, NoOpChronelMetrics.INSTANCE);
+                final var worker = new TaskWorker(
+                        store,
+                        registry,
+                        properties,
+                        new PollSignal(),
+                        beans,
+                        NoOpChronelMetrics.INSTANCE
+                );
                 workers.add(worker);
                 worker.start();
             }
@@ -52,12 +59,21 @@ class SharedConcurrencyTest {
             final var invoice = new HostApplication.Invoice(17);
             scheduler.enqueue(invoice);
             assertThat(deliveries.poll(5, TimeUnit.SECONDS)).isEqualTo(invoice);
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name='extract' and not picked and version=0", Integer.class)).isEqualTo(3);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where task_name='extract' and not picked and version=0",
+                    Integer.class
+            )).isEqualTo(3);
             jobs.permits.release();
             assertThat(jobs.starts.poll(5, TimeUnit.SECONDS)).isTrue();
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name='extract' and picked", Integer.class)).isEqualTo(5);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where task_name='extract' and picked",
+                    Integer.class
+            )).isEqualTo(5);
             jobs.permits.release(7);
-            await().untilAsserted(() -> assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name='extract'", Integer.class)).isZero());
+            await().untilAsserted(() -> assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where task_name='extract'",
+                    Integer.class
+            )).isZero());
         } finally {
             jobs.permits.release(8);
             workers.forEach(TaskWorker::stop);

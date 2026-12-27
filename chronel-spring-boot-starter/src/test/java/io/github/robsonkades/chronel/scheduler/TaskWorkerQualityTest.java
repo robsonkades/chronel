@@ -49,7 +49,10 @@ class TaskWorkerQualityTest {
 
         assertThat(handler.nextStart()).isEqualTo(new Start(2, false));
         await().untilAsserted(() -> {
-            final var outstanding = jdbc.queryForList("select task_id from chronel_task where task_name='probe'", String.class);
+            final var outstanding = jdbc.queryForList(
+                    "select task_id from chronel_task where task_name='probe'",
+                    String.class
+            );
             assertThat(outstanding).containsExactly("first");
             final var failures = jdbc.queryForObject(
                     """
@@ -63,7 +66,10 @@ class TaskWorkerQualityTest {
         assertThat(scheduler.resume(first)).isTrue();
         assertThat(handler.nextStart()).isEqualTo(new Start(1, false));
         await().untilAsserted(() -> {
-            final var remaining = jdbc.queryForList("select task_id from chronel_task where task_name='probe'", String.class);
+            final var remaining = jdbc.queryForList(
+                    "select task_id from chronel_task where task_name='probe'",
+                    String.class
+            );
             assertThat(remaining).isEmpty();
         });
         assertThat(handler.starts).isEmpty();

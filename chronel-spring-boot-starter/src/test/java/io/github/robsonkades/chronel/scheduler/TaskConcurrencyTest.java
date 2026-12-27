@@ -79,12 +79,19 @@ class TaskConcurrencyTest {
         } finally {
             jobs.permits.release(7);
         }
-        await().untilAsserted(() -> assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name='extract'", Integer.class)).isZero());
+        await().untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "select count(*) from chronel_task where task_name='extract'",
+                Integer.class
+        )).isZero());
     }
 
     @Test
     @DisplayName("Returns the only slot after a failure while the failed request waits for retry")
-    void releasesAfterFailure(@Autowired final ChronelScheduler scheduler, @Autowired final Jobs jobs, @Autowired final JdbcTemplate jdbc) throws Exception {
+    void releasesAfterFailure(
+            @Autowired final ChronelScheduler scheduler,
+            @Autowired final Jobs jobs,
+            @Autowired final JdbcTemplate jdbc
+    ) throws Exception {
         final var failed = scheduler.enqueue(new ImportRequest(true));
         await().untilAsserted(() -> assertThat(jdbc.queryForObject(
                 "select consecutive_failures from chronel_task where task_id=?", Integer.class, failed.id()
@@ -96,6 +103,9 @@ class TaskConcurrencyTest {
     }
 
     private int pending(final JdbcTemplate jdbc) {
-        return jdbc.queryForObject("select count(*) from chronel_task where task_name='extract' and not picked and version=0", Integer.class);
+        return jdbc.queryForObject(
+                "select count(*) from chronel_task where task_name='extract' and not picked and version=0",
+                Integer.class
+        );
     }
 }

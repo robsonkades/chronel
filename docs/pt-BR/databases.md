@@ -133,21 +133,43 @@ A verificação mantém a leitura com bloqueio, o intervalo de consulta e o sina
 Dimensione a concorrência conforme o tempo de execução do handler e as conexões disponíveis.
 Os [benchmarks](benchmarks.md) mostram os resultados do MySQL com e sem log binário.
 
+## Muitas recorrências estáticas
+
+Os instaladores striped originais calculam a faixa pelo ID. Assim, todas as chaves com ID `recurring`
+ocupam uma única faixa. Para uma **fila nova** com muitas recorrências estáticas vencendo juntas,
+compare a estrutura convencional com os instaladores alternativos de
+[MySQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql-static-striped.sql) e
+[SQL Server](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver-static-striped.sql).
+Escolha um único instalador. Use o mesmo modo de aquisição striped do banco. A nova expressão combina nome e ID
+para `recurring` e mantém a regra anterior para os demais IDs. A chave lógica permanece igual.
+
+O worker atual usa a faixa da aquisição nas escritas e aceita as duas estruturas. **Workers antigos são
+incompatíveis com os instaladores alternativos.** Os scripts não migram dados. Mantenha o esquema original
+durante atualizações graduais ou se precisar voltar à versão anterior. Distribuir poucas linhas entre
+muitas faixas diminui o lote por aquisição. Prefira a estrutura convencional para filas grandes e esparsas.
+
+No SQL Server com aquisição combinada, uma página vazia com limite superior a um reduz a próxima consulta
+a um token. Páginas parciais ajustam a estimativa para o dobro do resultado. Uma página cheia restaura o
+limite normal. O primeiro lote após ociosidade pode exigir uma consulta adicional.
+
 ## Conclusões em lote no PostgreSQL, SQL Server e MySQL
 
 Para handlers rápidos e idempotentes, teste `chronel.batch-completions=true` com `chronel.batch-size` acima de um.
 O primeiro handler bem-sucedido espera até 2 ms pelos demais da mesma aquisição. Quem terminar depois pode formar outro
 grupo.
-A vaga continua ocupada até o commit e as reservas são renovadas normalmente. Falhas usam transações individuais.
+As reservas continuam sendo renovadas até o fim da transação. Depois que o último participante processa
+o resultado do commit ou do rollback, o worker devolve as vagas do lote juntas e sinaliza o poller uma vez.
+Cada lote libera suas próprias vagas, mesmo que outro handler da mesma aquisição ainda esteja executando.
+O polling não ganha uma espera adicional. Falhas de handler usam transações individuais.
 O MySQL aceita agrupamento apenas com `mysql-striped`, via `JSON_TABLE`, com até 512 chaves e tokens por comando.
 O H2 usa uma transação individual para cada conclusão.
 
 Cada grupo bloqueia linhas em ordem de chave, verifica token e validade pela hora do servidor após o bloqueio, remove as
 tarefas avulsas concluídas e reagenda as recorrentes.
-Reservas vencidas ficam de fora. Um erro de banco ou de cálculo da agenda pode reverter a conclusão **do grupo
-inteiro**.
+Reservas vencidas ficam de fora. O worker confirma agendas personalizadas individualmente. Se uma regra
+persistida for inválida ou não avançar, apenas essa reserva fica para recuperação após o vencimento.
+Uma falha de persistência ainda pode reverter a conclusão **do grupo inteiro**.
 Os handlers podem já ter produzido efeitos externos. A recuperação normal se aplica a essas linhas.
-As funções de agendamento podem rodar na thread de outro handler. Use funções rápidas e sem efeitos colaterais.
 Mantenha o agrupamento desativado quando cada conclusão exigir transação independente.
 
 No SQL Server, o gateway ordena as chaves ASCII antes de bloqueá-las e envia até 128 linhas por comando em `auto`, 256
@@ -156,7 +178,7 @@ Todas as páginas do grupo compartilham a transação. O worker verifica reserva
 heartbeat.
 A renovação passa a ser possível após meio intervalo contado do início da aquisição. Assim, grupos recentes prestes a
 terminar evitam renovações desnecessárias.
-A recuperação continua a ocorrer uma vez por intervalo. Use `chronel.batch-completions=false` para voltar às conclusões
+Cada varredura de recuperação pode confirmar várias páginas independentes. Use `chronel.batch-completions=false` para voltar às conclusões
 individuais.
 
 O script atual do PostgreSQL indexa os heartbeats apenas das linhas reservadas. Instalações com o índice completo

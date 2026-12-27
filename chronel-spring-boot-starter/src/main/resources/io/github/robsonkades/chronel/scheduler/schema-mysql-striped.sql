@@ -22,22 +22,22 @@ CREATE TABLE IF NOT EXISTS chronel_task (
     UNIQUE KEY chronel_key (task_name, task_id),
     CONSTRAINT chronel_ownership CHECK (
         (picked AND picked_by IS NOT NULL AND claim_token IS NOT NULL AND last_heartbeat IS NOT NULL)
-        OR (NOT picked AND picked_by IS NULL AND claim_token IS NULL AND last_heartbeat IS NULL)
-    )
-) ENGINE=InnoDB ROW_FORMAT=REDUNDANT DEFAULT CHARSET=utf8mb4;
+            OR (NOT picked AND picked_by IS NULL AND claim_token IS NULL AND last_heartbeat IS NULL)
+        )
+) ENGINE = InnoDB
+  ROW_FORMAT = REDUNDANT
+  DEFAULT CHARSET = utf8mb4;
 
 -- MySQL 8.0 lacks ADD COLUMN IF NOT EXISTS.
 SET @chronel_ddl = IF(
-    EXISTS (
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema = DATABASE()
-            AND table_name = 'chronel_task'
-            AND column_name = 'recurrence'
-    ),
+    EXISTS (SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = DATABASE()
+              AND table_name = 'chronel_task'
+              AND column_name = 'recurrence'),
     'DO 0',
     'ALTER TABLE chronel_task ADD recurrence LONGTEXT NULL'
-);
+                   );
 
 PREPARE chronel_statement FROM @chronel_ddl;
 
@@ -49,6 +49,6 @@ CREATE TABLE IF NOT EXISTS chronel_registry (
     registry_id VARCHAR(64) NOT NULL,
     task_name   VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     PRIMARY KEY (registry_id, task_name)
-) ENGINE=InnoDB;
+) ENGINE = InnoDB;
 
 SET @chronel_ddl = NULL;

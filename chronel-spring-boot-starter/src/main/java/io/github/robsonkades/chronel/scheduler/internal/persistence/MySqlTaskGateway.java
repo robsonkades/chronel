@@ -109,7 +109,16 @@ final class MySqlTaskGateway extends JdbcTaskGateway implements TaskGateway.Batc
         if (data.length() > 1) {
             data.append(',');
         }
-        data.append("[\"").append(claim.key().name()).append("\",\"").append(claim.key().id()).append("\",\"").append(claim.token()).append('"');
+        data
+                .append("[\"")
+                .append(claim.key().name())
+                .append("\",\"")
+                .append(claim.key().id())
+                .append("\",\"")
+                .append(claim.token())
+                .append('"')
+                .append(',')
+                .append(claim.lane());
     }
 
     @Override
@@ -119,7 +128,10 @@ final class MySqlTaskGateway extends JdbcTaskGateway implements TaskGateway.Batc
 
     @Override
     public Instant now() {
-        return jdbc.queryForObject(MySqlQueries.CLOCK, (row, index) -> row.getObject(1, LocalDateTime.class).toInstant(ZoneOffset.UTC));
+        return jdbc.queryForObject(
+                MySqlQueries.CLOCK,
+                (row, index) -> row.getObject(1, LocalDateTime.class).toInstant(ZoneOffset.UTC)
+        );
     }
 
     @Override
@@ -137,7 +149,11 @@ final class MySqlTaskGateway extends JdbcTaskGateway implements TaskGateway.Batc
 
     @Override
     byte[] token(final UUID value) {
-        return ByteBuffer.allocate(16).putLong(value.getMostSignificantBits()).putLong(value.getLeastSignificantBits()).array();
+        return ByteBuffer
+                .allocate(16)
+                .putLong(value.getMostSignificantBits())
+                .putLong(value.getLeastSignificantBits())
+                .array();
     }
 
     @Override
@@ -159,11 +175,15 @@ final class MySqlTaskGateway extends JdbcTaskGateway implements TaskGateway.Batc
                         ps.setInt(1, range);
                         bindNames(ps, 2);
                         ps.setInt(3, Math.min(limit, PAGE_SIZE));
-                    }, claimMapper
+                    }, (row, index) -> readClaim(row, range)
             );
             if (!claims.isEmpty()) {
                 // UTC_TIMESTAMP is evaluated at the start of the statement after the locking read.
-                TaskJdbc.updatePages(claims, PAGE_SIZE, rows -> jdbc.update(MySqlQueries.GRANT, packed(rows), token(worker)));
+                TaskJdbc.updatePages(
+                        claims,
+                        PAGE_SIZE,
+                        rows -> jdbc.update(MySqlQueries.GRANT, packed(rows), token(worker))
+                );
                 idle = false;
                 return claims;
             }
@@ -181,7 +201,11 @@ final class MySqlTaskGateway extends JdbcTaskGateway implements TaskGateway.Batc
      * @return whether any registered task appears due
      */
     private boolean hasDue() {
-        return Boolean.TRUE.equals(jdbc.queryForObject(MySqlQueries.HAS_DUE, Boolean.class, Objects.requireNonNull(membership).id()));
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                MySqlQueries.HAS_DUE,
+                Boolean.class,
+                Objects.requireNonNull(membership).id()
+        ));
     }
 
     @Override
@@ -219,7 +243,10 @@ final class MySqlTaskGateway extends JdbcTaskGateway implements TaskGateway.Batc
     @Override
     public List<Locked> lockAll(final List<Claim> claims) {
         TaskJdbc.requireTransaction(jdbc);
-        final var sorted = claims.stream().sorted(Comparator.comparing((final Claim c) -> c.key().name()).thenComparing(c -> c.key().id())).toList();
+        final var sorted = claims
+                .stream()
+                .sorted(Comparator.comparing((final Claim c) -> c.key().name()).thenComparing(c -> c.key().id()))
+                .toList();
         final var locked = new ArrayList<Locked>(claims.size());
         for (int from = 0; from < sorted.size(); from += PAGE_SIZE) {
             final var rows = sorted.subList(from, Math.min(from + PAGE_SIZE, sorted.size()));

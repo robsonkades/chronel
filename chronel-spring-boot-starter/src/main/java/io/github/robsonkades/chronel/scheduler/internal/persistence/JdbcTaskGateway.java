@@ -31,13 +31,26 @@ abstract class JdbcTaskGateway implements TaskGateway {
     /**
      * Maps the five acquisition columns and assigns a fresh UUIDv7 token before the grant write.
      */
-    final RowMapper<Claim> claimMapper = (row, index) -> new Claim(
-            new TaskKey(row.getString(1), row.getString(2)),
-            UUIDv7.randomUUID(),
-            row.getString(3),
-            Objects.requireNonNull(readTime(row, 4)),
-            row.getInt(5)
-    );
+    final RowMapper<Claim> claimMapper = (row, index) -> readClaim(row, -1);
+
+    /**
+     * Reads the common projection without recomputing lane placement from the task ID.
+     *
+     * @param row current acquisition row
+     * @param lane selected physical lane, or -1 on ordinary queues
+     * @return a claim with a new token
+     * @throws SQLException if a column cannot be read
+     */
+    final Claim readClaim(final ResultSet row, final int lane) throws SQLException {
+        return new Claim(
+                new TaskKey(row.getString(1), row.getString(2)),
+                UUIDv7.randomUUID(),
+                row.getString(3),
+                Objects.requireNonNull(readTime(row, 4)),
+                row.getInt(5),
+                lane
+        );
+    }
 
     /**
      * Queue template without a global result cap.
@@ -78,7 +91,12 @@ abstract class JdbcTaskGateway implements TaskGateway {
      * @param statements key operations with dialect-specific locking
      * @param dialect    registry publication strategy, or {@code null} for direct name filtering
      */
-    JdbcTaskGateway(final JdbcTemplate jdbc, final Set<String> names, final TaskKeySql statements, final Membership.@Nullable Dialect dialect) {
+    JdbcTaskGateway(
+            final JdbcTemplate jdbc,
+            final Set<String> names,
+            final TaskKeySql statements,
+            final Membership.@Nullable Dialect dialect
+    ) {
         this.jdbc = TaskJdbc.forTaskBatches(jdbc);
         this.names = Set.copyOf(names);
         this.statements = statements;
@@ -233,7 +251,13 @@ abstract class JdbcTaskGateway implements TaskGateway {
     }
 
     @Override
-    public void insert(final TaskKey key, final String payload, final Instant when, final int priority, final @Nullable String recurrence) {
+    public void insert(
+            final TaskKey key,
+            final String payload,
+            final Instant when,
+            final int priority,
+            final @Nullable String recurrence
+    ) {
         TaskJdbc.requireTransaction(jdbc);
         final var time = timestamp(Objects.requireNonNull(when, "when"));
         jdbc.update(
@@ -312,7 +336,15 @@ abstract class JdbcTaskGateway implements TaskGateway {
             if (!row.next()) {
                 return null;
             }
-            return new LockedTask(key, Objects.requireNonNull(readTime(row, 1)), row.getBoolean(2), row.getInt(3), readTime(row, 4), row.getLong(5), row.getString(6));
+            return new LockedTask(
+                    key,
+                    Objects.requireNonNull(readTime(row, 1)),
+                    row.getBoolean(2),
+                    row.getInt(3),
+                    readTime(row, 4),
+                    row.getLong(5),
+                    row.getString(6)
+            );
         };
     }
 

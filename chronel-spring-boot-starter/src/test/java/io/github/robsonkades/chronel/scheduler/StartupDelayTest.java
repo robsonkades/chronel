@@ -52,7 +52,11 @@ class StartupDelayTest {
 
             scheduler.schedule(new Invoice(1), "expired", Instant.EPOCH);
             final var claim = app.getBean(TaskStore.class).acquire(UUID.randomUUID()).orElseThrow();
-            jdbc.update("update chronel_task set last_heartbeat = ? where claim_token = ?", Instant.EPOCH, claim.token());
+            jdbc.update(
+                    "update chronel_task set last_heartbeat = ? where claim_token = ?",
+                    Instant.EPOCH,
+                    claim.token()
+            );
 
             final var started = System.nanoTime();
             worker.start();
@@ -82,6 +86,11 @@ class StartupDelayTest {
     }
 
     private ConfigurableApplicationContext start(final String delay) {
-        return SpringApplication.run(HostApplication.class, "--chronel.worker-enabled=true", "--chronel.startup-delay=" + delay, "--chronel.poll-interval=1m");
+        return SpringApplication.run(
+                HostApplication.class,
+                "--chronel.worker-enabled=true",
+                "--chronel.startup-delay=" + delay,
+                "--chronel.poll-interval=1m"
+        );
     }
 }

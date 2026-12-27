@@ -46,25 +46,39 @@ class TaskWorkerRenewalTest {
     }
 
     private TaskWorker worker(final InvoiceTask invoice, final Duration heartbeatInterval) {
+        return worker(invoice, heartbeatInterval, Duration.ofSeconds(10));
+    }
+
+    private TaskWorker worker(final InvoiceTask invoice, final Duration heartbeatInterval, final Duration lease) {
         when(store.acquire(any(), anyInt())).thenReturn(List.of(invoice.claim)).thenReturn(List.of());
         final var properties = new ChronelProperties(
                 Duration.ofSeconds(1),
                 heartbeatInterval,
-                Duration.ofSeconds(10),
+                lease,
                 Duration.ofSeconds(1),
                 1,
                 1,
                 1,
                 ChronelProperties.Acquisition.AUTO
         );
-        return new TaskWorker(store, invoice.registry, properties, new PollSignal(), beans, NoOpChronelMetrics.INSTANCE);
+        return new TaskWorker(
+                store,
+                invoice.registry,
+                properties,
+                new PollSignal(),
+                beans,
+                NoOpChronelMetrics.INSTANCE
+        );
     }
 
     @DisplayName("Keeps invoice data, tokens, and private error details out of diagnostics")
     @ParameterizedTest(name = "use application scheduler = {0}")
     @ValueSource(booleans = {false, true})
     @ExtendWith(OutputCaptureExtension.class)
-    void handlerDiagnosticsExcludeSensitiveData(final boolean useHostPool, final CapturedOutput output) throws Exception {
+    void handlerDiagnosticsExcludeSensitiveData(
+            final boolean useHostPool,
+            final CapturedOutput output
+    ) throws Exception {
         final var name = new CompletableFuture<String>();
         final var failing = new InvoiceTask(_ -> {
             name.complete(Thread.currentThread().getName());
@@ -83,7 +97,9 @@ class TaskWorkerRenewalTest {
         }
         try {
             worker.start();
-            assertThat(name.get(3, TimeUnit.SECONDS)).startsWith(useHostPool ? "host-" : "chronel-task-").doesNotContain(attempt.token().toString());
+            assertThat(name.get(3, TimeUnit.SECONDS))
+                    .startsWith(useHostPool ? "host-" : "chronel-task-")
+                    .doesNotContain(attempt.token().toString());
         } finally {
             worker.stop();
             host.shutdown();
@@ -91,7 +107,14 @@ class TaskWorkerRenewalTest {
         verify(store).complete(attempt, false);
         assertThat(output.getAll())
                 .contains("Handler failed for invoice (java.lang.IllegalArgumentException)")
-                .doesNotContain(attempt.key().id(), attempt.token().toString(), attempt.payload(), "Invoice[number=42017]", "private-message", "private-cause");
+                .doesNotContain(
+                        attempt.key().id(),
+                        attempt.token().toString(),
+                        attempt.payload(),
+                        "Invoice[number=42017]",
+                        "private-message",
+                        "private-cause"
+                );
     }
 
     @DisplayName("Allows a handler to stop its own worker and still commit the result")
@@ -267,5 +290,43 @@ class TaskWorkerRenewalTest {
         } finally {
             worker.stop();
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aStalledOrFailingRenewalCannotExtendTheLease(final boolean stalled) throws Exception {
+        final var started = new CountDownLatch(1);
+        final var interrupted = new CountDownLatch(1);
+        final var exit = new CountDownLatch(1);
+        final var blocked = new InvoiceTask(_ -> {
+            started.countDown();
+            try {
+                exit.await(5, TimeUnit.SECONDS);
+            } catch (final InterruptedException expected) {
+                interrupted.countDown();
+                exit.await(5, TimeUnit.SECONDS);
+            }
+        });
+        final var worker = worker(blocked, Duration.ofMillis(100), Duration.ofMillis(450));
+        when(store.renew(blocked.claim)).thenAnswer(_ -> {
+            if (started.getCount() != 0) {
+                return true;
+            }
+            if (stalled) {
+                return exit.await(5, TimeUnit.SECONDS);
+            }
+            throw new IllegalStateException("offline");
+        });
+        worker.start();
+        try {
+            assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+            assertThat(interrupted.await(2, TimeUnit.SECONDS)).isTrue();
+            verify(store).acquire(any(), anyInt());
+        } finally {
+            exit.countDown();
+            worker.stop();
+        }
+        verify(store, never()).complete(blocked.claim, true);
+        verify(store, never()).complete(blocked.claim, false);
     }
 }

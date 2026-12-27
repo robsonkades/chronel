@@ -76,7 +76,23 @@ class PayloadPolicyTest {
     @Test
     void rejectsOversizedSubmission() {
         final var registry = registry(7);
-        assertThatThrownBy(() -> registry.encode(task, new Input(10))).isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("chronel.payload.max-chars");
+        assertThatThrownBy(() -> registry.encode(task, new Input(10)))
+                .isInstanceOf(InvalidTaskPayloadException.class)
+                .hasMessageContaining("chronel.payload.max-chars");
+    }
+
+    @Test
+    void rejectsLargeStringsDuringEncodingBeforeMoreFieldsAreWritten() {
+        final var large = new Task.OneTime<>("large", String.class, _ -> {});
+        final var beans = new DefaultListableBeanFactory();
+        beans.registerSingleton("large", large);
+        final var env = new StandardEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("test", Map.of("chronel.payload.max-chars", 8192)));
+        final var registry = new TaskRegistry(beans, env, new ObjectMapper());
+        registry.afterSingletonsInstantiated();
+        assertThatThrownBy(() -> registry.encode(large, "x".repeat(100_000)))
+                .isInstanceOf(InvalidTaskPayloadException.class)
+                .hasMessageContaining("chronel.payload.max-chars");
     }
 
     @DisplayName("Rejects an oversized stored payload before invoking the handler")
@@ -85,7 +101,9 @@ class PayloadPolicyTest {
         final var registry = registry(7);
         final var claim = new Claim(key, UUID.randomUUID(), "{\"n\":10}");
 
-        assertThatThrownBy(() -> registry.execute(claim)).isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("chronel.payload.max-chars");
+        assertThatThrownBy(() -> registry.execute(claim))
+                .isInstanceOf(InvalidTaskPayloadException.class)
+                .hasMessageContaining("chronel.payload.max-chars");
         assertThat(seen.get()).isNull();
     }
 
@@ -93,7 +111,9 @@ class PayloadPolicyTest {
     @ParameterizedTest(name = "limit = {0}")
     @ValueSource(ints = {0, -1})
     void rejectsNonPositiveLimits(final int limit) {
-        assertThatThrownBy(() -> registry(limit)).isInstanceOf(ChronelConfigurationException.class).hasMessageContaining("chronel.payload.max-chars");
+        assertThatThrownBy(() -> registry(limit))
+                .isInstanceOf(ChronelConfigurationException.class)
+                .hasMessageContaining("chronel.payload.max-chars");
     }
 
     @DisplayName("Rejects duplicate JSON keys on submission and preserves the application's ObjectMapper settings")
@@ -107,7 +127,9 @@ class PayloadPolicyTest {
         registry.afterSingletonsInstantiated();
 
         final var input = new Attributes(Map.of(1, "integer", "1", "string"));
-        assertThatThrownBy(() -> registry.encode(definition, input)).isInstanceOf(JacksonException.class).hasMessageContaining("Duplicate");
+        assertThatThrownBy(() -> registry.encode(definition, input))
+                .isInstanceOf(JacksonException.class)
+                .hasMessageContaining("Duplicate");
         assertThat(host.isEnabled(StreamWriteFeature.STRICT_DUPLICATE_DETECTION)).isFalse();
     }
 
@@ -117,7 +139,9 @@ class PayloadPolicyTest {
         final var registry = registry(256);
         final var claim = new Claim(key, UUID.randomUUID(), "null");
 
-        assertThatThrownBy(() -> registry.execute(claim)).isInstanceOf(InvalidTaskPayloadException.class).hasMessageContaining("Missing task input");
+        assertThatThrownBy(() -> registry.execute(claim))
+                .isInstanceOf(InvalidTaskPayloadException.class)
+                .hasMessageContaining("Missing task input");
         assertThat(seen.get()).isNull();
     }
 
@@ -146,7 +170,12 @@ class PayloadPolicyTest {
         final var host = JsonMapper
                 .builder()
                 .disable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-                .activateDefaultTyping(BasicPolymorphicTypeValidator.builder().allowIfBaseType(PublicFields.class).build(), DefaultTyping.NON_FINAL)
+                .activateDefaultTyping(
+                        BasicPolymorphicTypeValidator
+                                .builder()
+                                .allowIfBaseType(PublicFields.class)
+                                .build(), DefaultTyping.NON_FINAL
+                )
                 .build();
         final var beans = new DefaultListableBeanFactory();
         final var delivered = new AtomicReference<@Nullable PublicFields>();
@@ -159,7 +188,10 @@ class PayloadPolicyTest {
         registry.execute(new Claim(key, UUID.randomUUID(), json));
         assertThat(delivered.get()).isExactlyInstanceOf(PublicFields.class);
         assertThat(host.isEnabled(StreamReadFeature.STRICT_DUPLICATE_DETECTION)).isFalse();
-        assertThat(host.writerFor(PublicFields.class).writeValueAsString(new ExtendedFields())).contains("ExtendedFields", "private-detail");
+        assertThat(host.writerFor(PublicFields.class).writeValueAsString(new ExtendedFields())).contains(
+                "ExtendedFields",
+                "private-detail"
+        );
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.CLASS)
@@ -181,7 +213,9 @@ class PayloadPolicyTest {
         final var beans = new DefaultListableBeanFactory();
         beans.registerSingleton("fixture", new Task.OneTime<>("fixture", type, _ -> fail("Unexpected delivery")));
         final var registry = new TaskRegistry(beans, new StandardEnvironment(), new ObjectMapper());
-        assertThatThrownBy(registry::afterSingletonsInstantiated).isInstanceOf(InvalidTaskDefinitionException.class).hasMessageContaining("Class name type IDs");
+        assertThatThrownBy(registry::afterSingletonsInstantiated)
+                .isInstanceOf(InvalidTaskDefinitionException.class)
+                .hasMessageContaining("Class name type IDs");
     }
 
     record Wrapper(ClassTagged input) {
@@ -198,7 +232,9 @@ class PayloadPolicyTest {
         final var registry = new TaskRegistry(beans, new StandardEnvironment(), host);
         registry.afterSingletonsInstantiated();
         final var input = new Wrapper(new ClassTagged(7));
-        assertThatThrownBy(() -> registry.encode(definition, input)).isInstanceOf(DatabindException.class).hasMessageContaining("Class name type IDs");
+        assertThatThrownBy(() -> registry.encode(definition, input))
+                .isInstanceOf(DatabindException.class)
+                .hasMessageContaining("Class name type IDs");
         final var json = host.writeValueAsString(input);
         assertThat(json).contains(ClassTagged.class.getName());
         assertThatThrownBy(() -> registry.execute(new Claim(key, UUID.randomUUID(), json)))
@@ -235,7 +271,11 @@ class PayloadPolicyTest {
     @Test
     void diagnosticsDoNotExposeRowData() {
         final var claim = new Claim(key, UUID.randomUUID(), "private-payload");
-        assertThat(claim.toString()).contains("fixture").doesNotContain(key.id(), claim.token().toString(), claim.payload());
-        assertThatThrownBy(() -> new TaskKey("fixture", "private-id\n")).isInstanceOf(InvalidTaskKeyException.class).hasMessageNotContaining("private-id");
+        assertThat(claim.toString())
+                .contains("fixture")
+                .doesNotContain(key.id(), claim.token().toString(), claim.payload());
+        assertThatThrownBy(() -> new TaskKey("fixture", "private-id\n"))
+                .isInstanceOf(InvalidTaskKeyException.class)
+                .hasMessageNotContaining("private-id");
     }
 }

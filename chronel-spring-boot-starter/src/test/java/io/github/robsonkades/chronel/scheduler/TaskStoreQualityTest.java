@@ -24,7 +24,11 @@ import io.github.robsonkades.chronel.scheduler.internal.persistence.TaskStore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(classes = HostApplication.class, properties = {"spring.datasource.url=jdbc:h2:mem:chronel-quality-store", "chronel.worker-enabled=false", "chronel.workers=3", "chronel.batch-size=2", "chronel.max-attempts=2", "chronel.retry-delay=1h"})
+@SpringBootTest(classes = HostApplication.class, properties = {
+        "spring.datasource.url=jdbc:h2:mem:chronel-quality-store", "chronel.worker-enabled=false",
+        "chronel.workers=3", "chronel.recovery-batch-size=4", "chronel.batch-size=2",
+        "chronel.max-attempts=2", "chronel.retry-delay=1h", "chronel.retry-jitter=5s"
+})
 @DisplayName("Queue recovery and concurrent updates")
 class TaskStoreQualityTest {
     @Autowired
@@ -68,9 +72,16 @@ class TaskStoreQualityTest {
     void oversizedStoredRecurrenceIsPausedOnExhaustion() {
         scheduler.schedule(invoice, "oversized", new Invoice(42), Instant.EPOCH);
         assertThat(store.acquire(UUID.randomUUID(), 1)).hasSize(1);
-        jdbc.update("update chronel_task set last_heartbeat=?, recurrence=?, consecutive_failures=1", Instant.EPOCH, "delay PT1S" + " ".repeat(4600));
+        jdbc.update(
+                "update chronel_task set last_heartbeat=?, recurrence=?, consecutive_failures=1",
+                Instant.EPOCH,
+                "delay PT1S" + " ".repeat(4600)
+        );
         assertThat(store.recover()).isOne();
-        assertThat(jdbc.queryForObject("select count(*) from chronel_task where paused and not picked and claim_token is null", Integer.class)).isOne();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from chronel_task where paused and not picked and claim_token is null",
+                Integer.class
+        )).isOne();
     }
 
     @DisplayName("Isolates an invalid recurrence and recovers the other expired claims in the batch")
@@ -111,11 +122,40 @@ class TaskStoreQualityTest {
         jdbc.execute("alter table chronel_task add constraint reject_pause check (not paused)");
         try {
             assertThatThrownBy(store::recover).isInstanceOf(DataIntegrityViolationException.class);
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where picked", Integer.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where picked",
+                    Integer.class
+            )).isEqualTo(2);
         } finally {
             jdbc.execute("alter table chronel_task drop constraint reject_pause");
         }
         assertThat(store.recover()).isEqualTo(2);
+    }
+
+    @Test
+    void retryJitterOnlyAddsToTheConfiguredDelay() {
+        submit("jitter");
+        assertThat(store.complete(acquire(), false)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                select datediff('millisecond', last_failure, execution_time) from chronel_task
+                """, Long.class)).isBetween(3_600_000L, 3_605_000L);
+    }
+
+    @Test
+    void recoveryCommitsEachPageIndependentlyOfTheWorkerCount() {
+        for (int i = 0; i < 6; i++) {
+            scheduler.schedule(invoice, "page-" + i, new Invoice(i), Instant.EPOCH);
+        }
+        for (int i = 0; i < 3; i++) {
+            assertThat(store.acquire(UUID.randomUUID(), 2)).hasSize(2);
+        }
+        jdbc.update("update chronel_task set last_heartbeat=?", Instant.EPOCH);
+        assertThat(store.recover()).isEqualTo(4);
+        assertThat(jdbc.queryForObject("select count(*) from chronel_task where picked", Integer.class)).isEqualTo(2);
+        assertThat(store.recover()).isEqualTo(2);
+        assertThat(store.recover()).isZero();
+        assertThat(jdbc.queryForList("select consecutive_failures from chronel_task", Integer.class))
+                .hasSize(6).containsOnly(1);
     }
 
     @DisplayName("Restores the original task and discards the new one on rollback")
@@ -126,7 +166,8 @@ class TaskStoreQualityTest {
             assertThat(scheduler.pause(original)).isTrue();
             final var second = submit("second");
             assertThat(jdbc.queryForObject("select count(*) from chronel_task", Integer.class)).isEqualTo(2);
-            assertThat(jdbc.queryForObject("select task_id from chronel_task where paused", String.class)).isEqualTo(original.id());
+            assertThat(jdbc.queryForObject("select task_id from chronel_task where paused", String.class)).isEqualTo(
+                    original.id());
             assertThat(store.exists(second)).isFalse();
             status.setRollbackOnly();
         });

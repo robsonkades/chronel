@@ -36,28 +36,20 @@ final class CompletionGroup {
     }
 
     /**
-     * Joins a success batch. Its first participant performs the commit and shares its outcome.
+     * Enrolls this attempt before it can observe a commit or rollback. Late handlers
+     * get a separate batch and do not hold the slots of earlier participants.
      *
-     * @param store worker transaction boundary
-     * @param claim attempt identified by its key and ownership token
-     * @return whether the transaction confirmed this attempt's token
+     * @param claim successful attempt
+     * @return the batch responsible for both acknowledgement and capacity release
      */
-    boolean complete(final TaskStore store, final Claim claim) {
-        final Batch batch;
-        final boolean leader;
-        synchronized (this) {
-            if (pending == null) {
-                pending = new Batch();
-            }
-            batch = pending;
-            leader = batch.ready.isEmpty();
-            batch.ready.add(claim);
-            remaining.countDown();
+    synchronized Batch join(final Claim claim) {
+        if (pending == null) {
+            pending = new Batch(claim);
         }
-        if (leader) {
-            commit(store, batch);
-        }
-        return batch.committed.join().contains(claim.token());
+        final var batch = pending;
+        batch.ready.add(claim);
+        remaining.countDown();
+        return batch;
     }
 
     /**
@@ -79,38 +71,55 @@ final class CompletionGroup {
     }
 
     /**
-     * Publishes confirmed tokens or propagates the transaction failure to all participants.
-     *
-     * @param store worker transaction boundary
-     * @param batch successes collected by this leader
+     * Participants sharing one transaction and one release, even on rollback.
      */
-    private void commit(final TaskStore store, final Batch batch) {
-        try {
-            awaitHandlers();
-            batch.committed.complete(store.completeBatch(batch.ready));
-        } catch (final RuntimeException | Error failure) {
-            batch.committed.completeExceptionally(failure);
-            throw failure;
-        }
-    }
-
-    /**
-     * A set of successful claims awaiting the same database commit.
-     */
-    private static final class Batch {
-        /**
-         * Claims appended before decrementing the group latch.
-         */
+    final class Batch {
+        /** First arrival, responsible for committing the batch. */
+        private final Claim leader;
+        /** Claims appended under the group lock before the leader starts the transaction. */
         private final List<Claim> ready = new ArrayList<>();
-        /**
-         * Shared result containing only ownership tokens confirmed by the store.
-         */
+        /** Shared result containing only ownership tokens confirmed by the store. */
         private final CompletableFuture<Set<UUID>> committed = new CompletableFuture<>();
+        /** Participants that have finished processing the transaction outcome. */
+        private int departed;
 
         /**
-         * Opens an empty batch whose first participant will coordinate the commit.
+         * Assigns responsibility for committing this batch to its first participant.
+         *
+         * @param leader first successful handler in this batch
          */
-        private Batch() {
+        private Batch(final Claim leader) {
+            this.leader = leader;
+        }
+
+        /**
+         * The first participant publishes the transaction result to all other participants.
+         *
+         * @param store worker transaction boundary
+         * @param claim the same claim supplied to {@link CompletionGroup#join}
+         * @return whether the transaction confirmed this token
+         */
+        boolean complete(final TaskStore store, final Claim claim) {
+            if (claim == leader) {
+                try {
+                    awaitHandlers();
+                    committed.complete(store.completeBatch(ready));
+                } catch (final RuntimeException | Error failure) {
+                    committed.completeExceptionally(failure);
+                    throw failure;
+                }
+            }
+            return committed.join().contains(claim.token());
+        }
+
+        /**
+         * The transaction has closed membership before any participant can leave.
+         * Count every participant, including expired tokens and failed acknowledgements.
+         *
+         * @return claims to release together, empty until the last participant leaves
+         */
+        synchronized List<Claim> leave() {
+            return ++departed == ready.size() ? ready : List.of();
         }
     }
 }

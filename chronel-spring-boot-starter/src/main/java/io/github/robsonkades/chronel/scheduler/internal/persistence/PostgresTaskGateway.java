@@ -82,13 +82,23 @@ final class PostgresTaskGateway extends JdbcTaskGateway implements TaskGateway.B
     public List<TaskKey> expired(final Instant cutoff, final int limit) {
         final RowMapper<TaskKey> mapper = (row, index) -> new TaskKey(row.getString(1), row.getString(2));
         final var timestamp = Timestamp.from(cutoff);
-        return membership == null ? jdbc.query(queries.expired(), mapper, timestamp, limit) : jdbc.query(queries.expired(), mapper, membership.id(), timestamp, limit);
+        return membership == null ? jdbc.query(
+                queries.expired(),
+                mapper,
+                timestamp,
+                limit
+        ) : jdbc.query(queries.expired(), mapper, membership.id(), timestamp, limit);
     }
 
     @Override
     List<Claim> lockDue(final Instant cutoff, final int limit) {
         final var timestamp = Timestamp.from(cutoff);
-        return membership == null ? jdbc.query(queries.lockDue(), claimMapper, timestamp, limit) : jdbc.query(queries.lockDue(), claimMapper, membership.id(), timestamp, limit);
+        return membership == null ? jdbc.query(
+                queries.lockDue(),
+                claimMapper,
+                timestamp,
+                limit
+        ) : jdbc.query(queries.lockDue(), claimMapper, membership.id(), timestamp, limit);
     }
 
     @Override
@@ -126,7 +136,12 @@ final class PostgresTaskGateway extends JdbcTaskGateway implements TaskGateway.B
                             index = bind(ps, index, claim);
                         }
                     },
-                    (RowCallbackHandler) row -> locked.add(new Locked(rows.get(row.getInt(1)), row.getTimestamp(2).toInstant(), row.getTimestamp(3).toInstant(), row.getString(4)))
+                    (RowCallbackHandler) row -> locked.add(new Locked(
+                            rows.get(row.getInt(1)),
+                            row.getTimestamp(2).toInstant(),
+                            row.getTimestamp(3).toInstant(),
+                            row.getString(4)
+                    ))
             );
         }
         return locked;

@@ -80,7 +80,11 @@ public class ChronelAutoConfiguration {
      * @return the shared definition registry
      */
     @Bean
-    TaskRegistry chronelTaskRegistry(final ConfigurableListableBeanFactory beans, final Environment environment, final ObjectMapper mapper) {
+    TaskRegistry chronelTaskRegistry(
+            final ConfigurableListableBeanFactory beans,
+            final Environment environment,
+            final ObjectMapper mapper
+    ) {
         return new TaskRegistry(beans, environment, mapper);
     }
 
@@ -94,7 +98,11 @@ public class ChronelAutoConfiguration {
      */
     @Bean
     @Lazy
-    TaskGateway chronelTaskGateway(final JdbcTemplate jdbc, final TaskRegistry registry, final ChronelProperties properties) {
+    TaskGateway chronelTaskGateway(
+            final JdbcTemplate jdbc,
+            final TaskRegistry registry,
+            final ChronelProperties properties
+    ) {
         // Task definitions are discovered after eager singleton initialization.
         return TaskGatewayFactory.create(jdbc, registry.names(), properties.acquisition());
     }
@@ -108,7 +116,11 @@ public class ChronelAutoConfiguration {
      * @return the store used to register, claim and confirm work
      */
     @Bean
-    TaskStore chronelTaskStore(@Lazy final TaskGateway gateway, final TaskRegistry registry, final ChronelProperties properties) {
+    TaskStore chronelTaskStore(
+            @Lazy final TaskGateway gateway,
+            final TaskRegistry registry,
+            final ChronelProperties properties
+    ) {
         return new TaskStore(gateway, registry, properties);
     }
 
@@ -132,7 +144,12 @@ public class ChronelAutoConfiguration {
      * @return the application-facing scheduler
      */
     @Bean
-    ChronelScheduler chronelScheduler(@Lazy final TaskGateway gateway, final TaskRegistry registry, final ChronelProperties properties, final PollSignal signal) {
+    ChronelScheduler chronelScheduler(
+            @Lazy final TaskGateway gateway,
+            final TaskRegistry registry,
+            final ChronelProperties properties,
+            final PollSignal signal
+    ) {
         return new ChronelScheduler(gateway, registry, properties, signal);
     }
 
@@ -170,6 +187,13 @@ public class ChronelAutoConfiguration {
             final ConfigurableListableBeanFactory beans,
             final ObjectProvider<ChronelMetrics> metrics
     ) {
-        return new TaskWorker(store, registry, properties, signal, beans, metrics.getIfAvailable(() -> NoOpChronelMetrics.INSTANCE));
+        return new TaskWorker(
+                store,
+                registry,
+                properties,
+                signal,
+                beans,
+                metrics.getIfAvailable(() -> NoOpChronelMetrics.INSTANCE)
+        );
     }
 }

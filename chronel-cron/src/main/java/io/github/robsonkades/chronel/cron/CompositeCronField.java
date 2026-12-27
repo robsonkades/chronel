@@ -34,7 +34,6 @@ final class CompositeCronField extends CronField {
 
     private final String value;
 
-
     private CompositeCronField(final Type type, final CronField[] fields, final String value) {
         super(type);
         this.fields = fields;
@@ -57,7 +56,6 @@ final class CompositeCronField extends CronField {
         }
     }
 
-
     @Override
     public <T extends Temporal & Comparable<? super T>> @Nullable T nextOrSame(final T temporal) {
         T result = null;
@@ -69,7 +67,6 @@ final class CompositeCronField extends CronField {
         }
         return result;
     }
-
 
     @Override
     public int hashCode() {
@@ -90,6 +87,5 @@ final class CompositeCronField extends CronField {
     @Override
     public String toString() {
         return type() + " '" + this.value + "'";
-
     }
 }

@@ -106,7 +106,11 @@ class TaskStoreTest {
         transactions.executeWithoutResult(status -> {
             assertThat(scheduler.pause(key)).isTrue();
             assertThat(jdbc.queryForObject("select paused from chronel_task", Boolean.class)).isTrue();
-            assertThat(jdbc.update("update chronel_task set priority=42 where task_name=? and task_id=?", key.name(), key.id())).isOne();
+            assertThat(jdbc.update(
+                    "update chronel_task set priority=42 where task_name=? and task_id=?",
+                    key.name(),
+                    key.id()
+            )).isOne();
             status.setRollbackOnly();
         });
         assertThat(jdbc.queryForObject("select priority from chronel_task", Integer.class)).isZero();
@@ -116,7 +120,10 @@ class TaskStoreTest {
     @DisplayName("Installs only the task table in the default schema")
     @Test
     void defaultSchemaInstallsOnlyTheTaskTable() {
-        final var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema = 'PUBLIC'", String.class);
+        final var tables = jdbc.queryForList(
+                "select table_name from information_schema.tables where table_schema = 'PUBLIC'",
+                String.class
+        );
         assertThat(tables).containsExactly("CHRONEL_TASK");
     }
 
@@ -160,7 +167,8 @@ class TaskStoreTest {
     void rejectsUnregisteredDefinitionWithRegisteredName() {
         final var other = new Task.OneTime<>(invoice.name(), Invoice.class, deliveries::add);
 
-        assertThatThrownBy(() -> scheduler.schedule(other, "order-42", new Invoice(42), DUE)).isInstanceOf(UnregisteredTaskException.class);
+        assertThatThrownBy(() -> scheduler.schedule(other, "order-42", new Invoice(42), DUE)).isInstanceOf(
+                UnregisteredTaskException.class);
         assertThat(count()).isZero();
     }
 
@@ -168,7 +176,8 @@ class TaskStoreTest {
     @Test
     void duplicateKeyDoesNotOverwriteTheOriginalPayload() throws Exception {
         final var key = submit();
-        assertThatThrownBy(() -> scheduler.schedule(invoice, key.id(), new Invoice(8), DUE)).isInstanceOf(DuplicateKeyException.class);
+        assertThatThrownBy(() -> scheduler.schedule(invoice, key.id(), new Invoice(8), DUE)).isInstanceOf(
+                DuplicateKeyException.class);
         final var claim = acquire();
         registry.execute(claim);
         assertThat(deliveries).containsExactly(new Invoice(7));
@@ -308,7 +317,11 @@ class TaskStoreTest {
     @Test
     void typedInstancesHaveIndependentPayloadsSchedulesAndPauses() throws Exception {
         final var rate = scheduler.scheduleRecurring(new Invoice(1), Schedule.fixedRate(Duration.ofHours(1)));
-        final var delay = scheduler.scheduleRecurring(invoice, new Invoice(2), Schedule.fixedDelay(Duration.ofHours(2)));
+        final var delay = scheduler.scheduleRecurring(
+                invoice,
+                new Invoice(2),
+                Schedule.fixedDelay(Duration.ofHours(2))
+        );
         assertThat(rate.name()).isEqualTo(invoice.name());
         assertThat(UUID.fromString(rate.id()).version()).isEqualTo(7);
         assertThat(delay).isNotEqualTo(rate);
@@ -330,7 +343,10 @@ class TaskStoreTest {
         registry.execute(second);
         assertThat(scheduler.pause(delay)).isTrue();
         assertThat(store.complete(second, true)).isTrue();
-        final var lastSuccess = jdbc.queryForObject("select last_success from chronel_task where paused", Instant.class);
+        final var lastSuccess = jdbc.queryForObject(
+                "select last_success from chronel_task where paused",
+                Instant.class
+        );
         assertThat(lastSuccess).isNotNull();
         assertThat(scheduled(delay)).isEqualTo(lastSuccess.plusSeconds(7200));
         makeDue();
@@ -358,7 +374,10 @@ class TaskStoreTest {
         assertThat(store.recover()).isOne();
         assertThat(store.complete(retry, true)).isFalse();
         assertThat(failures()).isZero();
-        final var lastFailure = jdbc.queryForObject("select last_failure from chronel_task where not paused", Instant.class);
+        final var lastFailure = jdbc.queryForObject(
+                "select last_failure from chronel_task where not paused",
+                Instant.class
+        );
         assertThat(lastFailure).isNotNull();
         assertThat(scheduled(key)).isEqualTo(lastFailure.plusSeconds(86400));
         makeDue();
@@ -383,7 +402,12 @@ class TaskStoreTest {
     }
 
     private Instant scheduled(final TaskKey key) {
-        return Objects.requireNonNull(jdbc.queryForObject("select scheduled_time from chronel_task where task_name=? and task_id=?", Instant.class, key.name(), key.id()));
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "select scheduled_time from chronel_task where task_name=? and task_id=?",
+                Instant.class,
+                key.name(),
+                key.id()
+        ));
     }
 
     private TaskKey submit() {
@@ -403,6 +427,9 @@ class TaskStoreTest {
     }
 
     private int failures() {
-        return Objects.requireNonNull(jdbc.queryForObject("select consecutive_failures from chronel_task", Integer.class));
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "select consecutive_failures from chronel_task",
+                Integer.class
+        ));
     }
 }

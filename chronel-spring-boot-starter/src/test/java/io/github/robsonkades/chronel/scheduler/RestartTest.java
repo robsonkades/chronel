@@ -79,7 +79,10 @@ class RestartTest {
             final var installer = new ResourceDatabasePopulator(migration);
             installer.execute(app.getBean(DataSource.class));
             installer.execute(app.getBean(DataSource.class));
-            assertThat(jdbc.queryForObject("select count(*) from chronel_task where recurrence is null", Integer.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from chronel_task where recurrence is null",
+                    Integer.class
+            )).isEqualTo(2);
             final var claim = store.acquire(UUID.randomUUID()).orElseThrow();
             assertThat(claim.key()).isEqualTo(once);
             assertThat(store.complete(claim, true)).isTrue();
@@ -108,11 +111,19 @@ class RestartTest {
             assertThat(store.complete(claim, true)).isTrue();
             final var completed = jdbc.queryForObject("select last_success from chronel_task", Instant.class);
             assertThat(completed).isNotNull();
-            assertThat(jdbc.queryForObject("select scheduled_time from chronel_task", Instant.class)).isEqualTo(cron.next(completed, completed));
+            assertThat(jdbc.queryForObject(
+                    "select scheduled_time from chronel_task",
+                    Instant.class
+            )).isEqualTo(cron.next(completed, completed));
         }
     }
 
     private ConfigurableApplicationContext start(final String url, final String initialization) {
-        return SpringApplication.run(HostApplication.class, "--spring.datasource.url=" + url, "--spring.sql.init.mode=" + initialization, "--chronel.worker-enabled=false");
+        return SpringApplication.run(
+                HostApplication.class,
+                "--spring.datasource.url=" + url,
+                "--spring.sql.init.mode=" + initialization,
+                "--chronel.worker-enabled=false"
+        );
     }
 }

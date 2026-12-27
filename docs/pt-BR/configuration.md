@@ -16,7 +16,12 @@
 | `chronel.heartbeat-interval`                | `10s`     | Intervalo de renovação e recuperação                                                                                         |
 | `chronel.lease-duration`                    | `60s`     | Validade da reserva, no mínimo dois intervalos de heartbeat                                                                  |
 | `chronel.max-attempts`                      | `3`       | Total de tentativas, incluindo a primeira                                                                                    |
-| `chronel.retry-delay`                       | `30s`     | Espera fixa após falha ou expiração                                                                                          |
+| `chronel.retry-delay`                       | `30s`     | Espera mínima após falha ou expiração                                                                                          |
+| `chronel.renewal-concurrency`               | `4`       | Renovações JDBC simultâneas entre workers que compartilham o mesmo registro de tarefas                                       |
+| `chronel.recovery-batch-size`               | `32`      | Máximo de candidatos por transação de recuperação                                                                            |
+| `chronel.retry-jitter`                      | `0s`      | Acréscimo aleatório máximo ao atraso de retentativa, em milissegundos inteiros                                               |
+| `chronel.execution-timeouts[nome]`          | sem limite | Prazo de execução por definição, com interrupção cooperativa. Mínimo de `1ms`                                                |
+| `chronel.payload.max-in-flight-chars`       | `0`       | Orçamento compartilhado de unidades UTF-16 para reservas e execuções. Zero desativa o limite                                 |
 | `chronel.metrics.enabled`                   | `true`    | Ativa a instrumentação quando há registro do Micrometer                                                                      |
 | `chronel.metrics.database.enabled`          | `false`   | Coleta contagens da tabela inteira em segundo plano                                                                          |
 | `chronel.metrics.database.refresh-interval` | `30s`     | Espera entre coletas, mínimo de `1ms`                                                                                        |
@@ -34,6 +39,27 @@ Mantenha os mesmos ajustes de validade e retentativas em todos os nós.
 Antes de ir para produção, valide a contenção, a precisão dos horários e a recuperação no banco de destino. Simule
 falhas reais do processo sob carga.
 
+## Limites de execução e recuperação
+
+```properties
+chronel.execution-timeouts[envio.fatura]=20s
+chronel.retry-jitter=2s
+chronel.payload.max-in-flight-chars=8388608
+```
+
+Use o nome exato da definição entre colchetes. O prazo começa após a validação de posse e inclui a
+decodificação. O worker solicita interrupção e mantém a vaga e as renovações até a saída do handler.
+Se ainda tiver a posse ao terminar, registra uma falha mesmo que o handler retorne normalmente.
+O prazo também vale durante o encerramento. Configure limites de I/O e deduplicação no destino.
+Com o atraso padrão de 30 s, a configuração acima distribui as novas tentativas entre 30 e 32 s.
+
+A renovação e a recuperação exigem limites positivos. Meça quanto demora renovar todas as reservas
+com o pool real antes de alterar a concorrência. Cada página cheia de recuperação inicia outra transação.
+O orçamento de payload, quando ativo, precisa comportar pelo menos um `chronel.payload.max-chars`.
+Antes da leitura, o worker reserva o máximo por linha. Depois, contabiliza o tamanho real até a confirmação.
+O limite cobre o JSON de entradas válidas. Buffers do driver, objetos decodificados e linhas externas
+acima do limite podem ocupar memória adicional.
+
 ## Métricas
 
 Consulte [Prometheus e Grafana](observability.md) para ver consultas e alertas. Use
@@ -49,6 +75,7 @@ A [demo](demo.md#métricas) inclui o Actuator e o registro do Prometheus. A apli
 | `chronel.tasks.delay`          | Timer   | Tempo do horário previsto da tentativa até seu início, incluindo a espera no pool                           |
 | `chronel.tasks.retries`        | Counter | Tentativas iniciadas após falha anterior                                                                    |
 | `chronel.tasks.rejected`       | Counter | Envios rejeitados pelo agendador antes do início do handler                                                 |
+| `chronel.tasks.timeouts`       | Counter | Tentativas que chegaram ao prazo de execução, mesmo que o handler continue ativo                            |
 | `chronel.tasks.recovered`      | Counter | Reservas vencidas recuperadas por este worker, contabilizadas após o commit                                 |
 | `chronel.pool.active`          | Gauge   | Handlers do Chronel ativos no agendador                                                                     |
 | `chronel.pool.capacity`        | Gauge   | Tamanho básico do pool quando disponível. Caso contrário, `chronel.workers`                                 |
@@ -74,3 +101,8 @@ Cada coletor lê periodicamente a hora do banco e agrega toda a tabela `chronel_
 As consultas de métricas usam valores em cache. Uma amostra indisponível retorna `NaN`.
 Em bancos compartilhados, habilite a coleta em apenas uma instância para evitar leituras e contagens duplicadas.
 Uma instância que atua apenas como produtora também pode coletar esses indicadores.
+
+Inclua a revisão de tarefas pausadas na rotina de operação da fila. Quando `chronel.tasks.paused` crescer
+ou permanecer acima do volume esperado, separe as pausas intencionais das falhas que exigem intervenção.
+Antes de chamar `resume`, corrija a causa e verifique se o efeito externo já ocorreu. A consulta global
+continua lendo as linhas pausadas enquanto elas permanecerem na fila.

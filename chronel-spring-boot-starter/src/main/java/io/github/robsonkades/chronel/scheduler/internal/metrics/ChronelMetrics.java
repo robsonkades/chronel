@@ -44,6 +44,14 @@ public interface ChronelMetrics {
         void rejected(final String task);
 
         /**
+         * Records the first execution deadline crossing, even if the handler keeps running.
+         *
+         * @param task registered task name
+         */
+        default void timedOut(final String task) {
+        }
+
+        /**
          * Runs the handler exactly once on the calling thread, preserving its outcome
          * even when the monitoring backend cannot record a measurement.
          *
