@@ -5,7 +5,7 @@
 O Chronel agenda tarefas avulsas e recorrentes no Spring Boot. Cada cliente pode ter sua própria agenda e seus próprios
 dados. Os workers coordenam a execução pela tabela JDBC compartilhada `chronel_task`.
 
-Este guia cobre a versão `0.1.0-SNAPSHOT`, compilada com Java 25 e Spring Boot 4.2.1.
+Este guia cobre a versão `0.1.0`, compilada com Java 25 e Spring Boot 4.2.1.
 
 ## Experimente o Chronel
 

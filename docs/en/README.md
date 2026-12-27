@@ -5,7 +5,7 @@
 Chronel schedules one-time and recurring tasks for Spring Boot. Each customer can have a separate schedule and payload.
 Workers coordinate through the shared JDBC table `chronel_task`.
 
-This guide covers `0.1.0-SNAPSHOT`, built with Java 25 and Spring Boot 4.2.1.
+This guide covers `0.1.0`, built with Java 25 and Spring Boot 4.2.1.
 
 ## Try Chronel
 

@@ -4,8 +4,20 @@
 
 ## Add the dependency
 
-For development builds, add this repository under `<project>` in your application's `pom.xml`. Use `mvn -U verify` to
-check for a newer snapshot.
+Add the starter to your application's `pom.xml`. Maven resolves the release from Central.
+
+```xml
+<dependency>
+    <groupId>io.github.robsonkades</groupId>
+    <artifactId>chronel-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+### Optional development builds
+
+To try a development build, use the `-SNAPSHOT` version from the [parent POM](../../pom.xml) and add this repository
+under `<project>`. Run `mvn -U verify` to check for a newer snapshot.
 
 ```xml
 <repositories>
@@ -21,15 +33,7 @@ check for a newer snapshot.
 To build from source instead, use JDK 25 and run `./mvnw -pl chronel-spring-boot-starter -am install` or
 `.\mvnw.cmd -pl chronel-spring-boot-starter -am install` on Windows from the Chronel root.
 
-Add the starter to your application's `pom.xml`.
-
-```xml
-<dependency>
-    <groupId>io.github.robsonkades</groupId>
-    <artifactId>chronel-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
-</dependency>
-```
+## Configure the application
 
 Import the scheduling API from `io.github.robsonkades.chronel.scheduler`. If you use JPMS for the standalone cron
 library, declare `requires io.github.robsonkades.chronel.cron;`.
@@ -52,7 +56,7 @@ below for queue-wide ordering. For 32 lanes, choose the
 or
 the [MySQL striped script](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql-striped.sql)
 instead. Never run both layouts on the same queue. The starter leaves schema
-initialization to the host. The demo loads the H2 script on every startup.
+initialization to the host. The demo initializes H2 by default and SQL Server with the [`sqlserver` profile](demo.md#local-sql-server).
 
 | Installer                                                                                                                        | Acquisition with `chronel.acquisition=auto`                                                                          | Tested configuration         |
 |----------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|------------------------------|

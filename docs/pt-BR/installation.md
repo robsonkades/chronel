@@ -4,8 +4,20 @@
 
 ## Adicione a dependência
 
-Para usar uma versão de desenvolvimento, adicione este repositório dentro de `<project>` no `pom.xml` da aplicação.
-Execute `mvn -U verify` para buscar um snapshot mais recente.
+Adicione o starter ao `pom.xml` da aplicação. O Maven baixa a versão publicada do Maven Central.
+
+```xml
+<dependency>
+    <groupId>io.github.robsonkades</groupId>
+    <artifactId>chronel-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+### Versões de desenvolvimento opcionais
+
+Para testar uma versão de desenvolvimento, use a versão com sufixo `-SNAPSHOT` do [POM pai](../../pom.xml) e adicione
+este repositório dentro de `<project>`. Execute `mvn -U verify` para buscar um snapshot mais recente.
 
 ```xml
 <repositories>
@@ -22,15 +34,7 @@ Se preferir compilar o código localmente, use o JDK 25 na raiz do Chronel. Exec
 `./mvnw -pl chronel-spring-boot-starter -am install` ou `.\mvnw.cmd -pl chronel-spring-boot-starter -am install` no
 Windows.
 
-Adicione o starter ao `pom.xml` da aplicação.
-
-```xml
-<dependency>
-    <groupId>io.github.robsonkades</groupId>
-    <artifactId>chronel-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
-</dependency>
-```
+## Configure a aplicação
 
 Importe a API de agendamento de `io.github.robsonkades.chronel.scheduler`. Se usar JPMS com a biblioteca de cron avulsa,
 declare `requires io.github.robsonkades.chronel.cron;`.
@@ -54,8 +58,8 @@ Para usar 32 faixas, escolha o script striped
 do [SQL Server](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-sqlserver-striped.sql)
 ou
 do [MySQL](../../chronel-spring-boot-starter/src/main/resources/io/github/robsonkades/chronel/scheduler/schema-mysql-striped.sql).
-Nunca aplique as duas estruturas à mesma fila. A aplicação é responsável por instalar o esquema. A demo carrega o script
-do H2 a cada inicialização.
+Nunca aplique as duas estruturas à mesma fila. A aplicação é responsável por instalar o esquema. A demo inicializa
+o H2 por padrão e o SQL Server com o [perfil `sqlserver`](demo.md#sql-server-local).
 
 | Script                                                                                                                           | Aquisição com `chronel.acquisition=auto`                                                                           | Configuração testada           |
 |----------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|--------------------------------|

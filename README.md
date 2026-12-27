@@ -54,14 +54,14 @@ see [recurring invoices with cron](docs/en/recipes.md#offer-immediate-delayed-an
 
 ## Maven
 
-For the development build, [enable the Central Portal snapshots repository](docs/en/installation.md) and add the starter
+Add the starter from [Maven Central](https://central.sonatype.com/artifact/io.github.robsonkades/chronel-spring-boot-starter/0.1.0)
 to your Spring Boot application.
 
 ```xml
 <dependency>
     <groupId>io.github.robsonkades</groupId>
     <artifactId>chronel-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
