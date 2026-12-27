@@ -18,6 +18,25 @@ To build a standalone executable, follow
 the [GraalVM Native Image guide](../docs/en/development.md#graalvm-native-image). The Spring profile named `native`
 selects a JDK scheduler and is independent of the Maven build profile.
 
+## Run with local SQL Server
+
+Stop the H2 demo. On your local SQL Server instance, create a dedicated database once with
+`CREATE DATABASE chronel_demo;`. The login needs permission to create tables and indexes and read and write demo data.
+Use the JAR built above and PowerShell 7 to enter the password without placing it in the command history.
+
+```powershell
+$env:SQLSERVER_PASSWORD = Read-Host 'SQL Server password' -MaskInput
+java -jar $jar --spring.profiles.active=sqlserver
+```
+
+The [profile](src/main/resources/application-sqlserver.properties) connects to `localhost:1433` as `sa` by default.
+Set `SQLSERVER_USERNAME`, `SQLSERVER_PORT` or `SQLSERVER_DATABASE` to override these defaults. The profile trusts the
+local server certificate, binds HTTP to `127.0.0.1` and disables the H2 console.
+
+The profile activates `pools` and initializes the Chronel queue and [sample tables](src/main/resources/demo-sqlserver.sql).
+Try [the same HTTP requests](examples.http). Restarting preserves payments, seat reservations and recurring task keys.
+To start over, point `SQLSERVER_DATABASE` at a new empty database.
+
 ## Find a feature
 
 | Package                                                                                                            | API                               | Profile to run | What to observe                                                                                  |

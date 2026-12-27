@@ -4,7 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Starts the in-memory scheduling demo. The default profile uses two Spring scheduler pools.
+ * Starts the scheduling demo. The default profile uses H2 in memory and two Spring scheduler pools.
  */
 @SpringBootApplication
 public class DemoApplication {

@@ -1,5 +1,8 @@
 package io.github.robsonkades.chronel.demo.examples.fixeddelay;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -26,6 +29,7 @@ class MailboxCleanup {
      */
     @ChronelScheduled(name = "cleanup-mailbox", fixedDelay = "1m")
     public void removeOldDeliveries() {
-        database.sql("DELETE FROM demo_delivery WHERE delivered_at < CURRENT_TIMESTAMP - INTERVAL '1' DAY").update();
+        database.sql("DELETE FROM demo_delivery WHERE delivered_at < ?")
+                .param(OffsetDateTime.now(ZoneOffset.UTC).minusDays(1)).update();
     }
 }

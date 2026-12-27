@@ -12,8 +12,29 @@ java -jar $jar
 ```
 
 O perfil padrão é `pools`. Procure `thread=DEFAULT-` e `thread=SCHED-` no log.
-A demo grava os agendamentos no H2 em memória. Ao encerrar com Ctrl+C, os dados
+Por padrão, a demo grava os agendamentos no H2 em memória. Ao encerrar com Ctrl+C, os dados
 são descartados. Pare a aplicação antes de iniciar outro perfil na mesma porta.
+
+## SQL Server local
+
+Pare a demo e crie um banco exclusivo na instância local com `CREATE DATABASE chronel_demo;`.
+O usuário precisa de permissão para criar tabelas e índices, consultar e alterar os dados.
+Use o JAR gerado acima e informe a senha no PowerShell 7.
+
+```powershell
+$env:SQLSERVER_PASSWORD = Read-Host 'Senha do SQL Server' -MaskInput
+java -jar $jar --spring.profiles.active=sqlserver
+```
+
+O [perfil](../../chronel-demo/src/main/resources/application-sqlserver.properties) usa `localhost:1433`, o banco
+`chronel_demo` e o usuário `sa`. Para alterar esses valores, defina `SQLSERVER_PORT`, `SQLSERVER_DATABASE` e
+`SQLSERVER_USERNAME`. A conexão confia no certificado do servidor local. A aplicação aceita requisições HTTP
+em `127.0.0.1` e desativa o console do H2.
+
+O perfil `sqlserver` ativa `pools` e cria a fila e as [tabelas de exemplo](../../chronel-demo/src/main/resources/demo-sqlserver.sql)
+na primeira execução. Use as mesmas [requisições HTTP](../../chronel-demo/examples.http).
+Pagamentos, reservas e chaves dos agendamentos persistem após reiniciar. Para repetir os exemplos do início,
+aponte `SQLSERVER_DATABASE` para um novo banco vazio.
 
 ## Escolha uma funcionalidade do Chronel
 

@@ -1,7 +1,7 @@
 package io.github.robsonkades.chronel.demo.examples.enqueue;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -72,6 +72,6 @@ class InvoiceController {
      * @param amount        invoice amount in BRL
      * @param deliveredAt   first delivery time, or {@code null} while pending
      */
-    record Delivery(long invoiceNumber, long customerId, BigDecimal amount, @Nullable Instant deliveredAt) {
+    record Delivery(long invoiceNumber, long customerId, BigDecimal amount, @Nullable OffsetDateTime deliveredAt) {
     }
 }

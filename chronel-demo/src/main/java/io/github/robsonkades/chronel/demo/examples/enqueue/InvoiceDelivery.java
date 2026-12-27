@@ -1,6 +1,8 @@
 package io.github.robsonkades.chronel.demo.examples.enqueue;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -18,7 +20,7 @@ import io.github.robsonkades.chronel.scheduler.ChronelTask;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
 /**
- * Queues typed invoice requests and records their delivery in H2. Submission and mailbox registration share a
+ * Queues typed invoice requests and records their delivery in the local mailbox. Submission and registration share a
  * transaction, so a worker cannot observe a partially created delivery.
  */
 @Service
@@ -46,14 +48,19 @@ public class InvoiceDelivery implements ApplicationRunner {
     }
 
     /**
-     * Queues invoice 1001 at startup with the recognizable access key {@code demo-now}.
+     * Queues invoice 1001 at startup unless the mailbox already contains the sample delivery.
      *
      * @param args application arguments, unused
      */
     @Override
     @Transactional
     public void run(final ApplicationArguments args) {
-        enqueue(1001, "demo-now");
+        final var key = "demo-now";
+        final var existing = database.sql("select id from demo_delivery where access_key = ?")
+                .param(key).query(String.class).optional();
+        if (existing.isEmpty()) {
+            enqueue(1001, key);
+        }
     }
 
     /**
@@ -114,9 +121,9 @@ public class InvoiceDelivery implements ApplicationRunner {
     public void deliver(final Invoice invoice) {
         // A retry must preserve the original delivery time.
         final var delivered = database.sql("""
-                update demo_delivery set delivered_at = current_timestamp
+                update demo_delivery set delivered_at = ?
                 where access_key = ? and delivered_at is null
-                """).param(invoice.accessKey()).update();
+                """).params(OffsetDateTime.now(ZoneOffset.UTC), invoice.accessKey()).update();
         if (delivered == 1) {
             JobLog.info("Invoice " + invoice.accessKey());
         }

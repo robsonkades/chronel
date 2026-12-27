@@ -22,7 +22,7 @@ class InvoiceReconciliation {
     /**
      * Connects the scheduled scan to the sample ledger.
      *
-     * @param database H2 client for the demo invoices
+     * @param database JDBC client for the demo invoices
      */
     InvoiceReconciliation(final JdbcClient database) {
         this.database = database;

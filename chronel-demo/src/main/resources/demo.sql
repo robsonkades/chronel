@@ -14,6 +14,11 @@ VALUES (1001, 123, DATE '2025-01-15', 120.00, 120.00),
        (1004, 123, DATE '2025-07-10', 175.50, 0.00),
        (1005, 456, DATE '2025-10-21', 49.90, 49.90);
 
+CREATE TABLE demo_customer_schedule (
+    customer_id BIGINT PRIMARY KEY,
+    task_id     VARCHAR(128) NOT NULL
+);
+
 CREATE TABLE demo_delivery (
     id             VARCHAR(64) PRIMARY KEY,
     access_key     VARCHAR(64) NOT NULL UNIQUE,

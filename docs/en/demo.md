@@ -12,8 +12,14 @@ java -jar $jar
 ```
 
 The default profile is `pools`. Look for `thread=DEFAULT-` and `thread=SCHED-` in the logs.
-The demo uses in-memory H2. Ctrl+C discards the schedules. Stop the application before trying another profile on the
+The default demo uses in-memory H2. Ctrl+C discards the schedules. Stop the application before trying another profile on the
 same port.
+
+## Local SQL Server
+
+To keep the queue and sample data across restarts, follow the
+[SQL Server setup](../../chronel-demo/README.md#run-with-local-sql-server). The `sqlserver` profile includes `pools`,
+so you can run the same HTTP examples. Use a fresh demo database to repeat the initial payment and seat scenarios.
 
 ## Choose a Chronel feature
 

@@ -1,6 +1,8 @@
 package io.github.robsonkades.chronel.demo.examples.schedule;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,7 +62,7 @@ class SeatReservations {
         final var reserved = database.sql("""
                 update demo_seat set hold_id = ?, expires_at = ?
                 where seat = ? and hold_id is null
-                """).params(hold.id(), hold.expiresAt(), seat).update();
+                """).params(hold.id().toString(), hold.expiresAt().atOffset(ZoneOffset.UTC), seat).update();
         if (reserved == 0) {
             return Optional.empty();
         }
@@ -69,16 +71,16 @@ class SeatReservations {
     }
 
     /**
-     * Confirms the hold only if the database clock is still before its deadline.
+     * Confirms the hold only before its deadline.
      *
      * @param id hold ID
      * @return whether this operation confirmed the hold
      */
     boolean confirm(final UUID id) {
         return database.sql("""
-                update demo_seat set confirmed = true, expires_at = null
-                where hold_id = ? and expires_at > current_timestamp
-                """).param(id).update() == 1;
+                update demo_seat set confirmed = ?, expires_at = null
+                where hold_id = ? and expires_at > ?
+                """).params(true, id.toString(), OffsetDateTime.now(ZoneOffset.UTC)).update() == 1;
     }
 
     /**
@@ -91,7 +93,7 @@ class SeatReservations {
         // A late or repeated task must never release a confirmed seat or a newer hold.
         database.sql("""
                 update demo_seat set hold_id = null, expires_at = null
-                where hold_id = ? and not confirmed
-                """).param(hold.id()).update();
+                where hold_id = ? and confirmed = ?
+                """).params(hold.id().toString(), false).update();
     }
 }

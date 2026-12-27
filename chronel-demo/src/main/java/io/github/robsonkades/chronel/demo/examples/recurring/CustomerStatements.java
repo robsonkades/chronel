@@ -12,6 +12,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.github.robsonkades.chronel.demo.examples.support.JobLog;
 import io.github.robsonkades.chronel.scheduler.ChronelScheduler;
@@ -42,6 +43,7 @@ public class CustomerStatements implements ApplicationRunner {
     record Statement(long customerId, BigDecimal outstanding, Instant calculatedAt) {
     }
 
+    private static final String TASK_NAME = "customer-invoice";
     private final ChronelScheduler scheduler;
     private final JdbcClient database;
     private final Map<Long, Statement> latest = new ConcurrentHashMap<>();
@@ -64,6 +66,7 @@ public class CustomerStatements implements ApplicationRunner {
      * @param args application arguments, unused
      */
     @Override
+    @Transactional
     public void run(final ApplicationArguments args) {
         schedules = Map.ofEntries(
                 schedule(123, Schedule.fixedRate(Duration.ofSeconds(5))),
@@ -73,14 +76,22 @@ public class CustomerStatements implements ApplicationRunner {
     }
 
     /**
-     * Retains the generated key so controls address this recurrence only.
+     * Saves the generated key with the recurrence so restarts preserve the schedule and its pause state.
      *
      * @param customerId customer passed on every run
      * @param rule       timing rule stored with the payload
      * @return the customer and its task key
      */
     private Map.Entry<Long, TaskKey> schedule(final long customerId, final Schedule rule) {
-        return Map.entry(customerId, scheduler.scheduleRecurring(new CustomerInvoice(customerId), rule));
+        final var existing = database.sql("select task_id from demo_customer_schedule where customer_id = ?")
+                .param(customerId).query(String.class).optional();
+        if (existing.isPresent()) {
+            return Map.entry(customerId, new TaskKey(TASK_NAME, existing.get()));
+        }
+        final var key = scheduler.scheduleRecurring(new CustomerInvoice(customerId), rule);
+        database.sql("insert into demo_customer_schedule (customer_id, task_id) values (?, ?)")
+                .params(customerId, key.id()).update();
+        return Map.entry(customerId, key);
     }
 
     /**
@@ -88,7 +99,7 @@ public class CustomerStatements implements ApplicationRunner {
      *
      * @param invoice customer to include in the calculation
      */
-    @ChronelTask(value = "customer-invoice", scheduler = "${demo.invoice.scheduler:}")
+    @ChronelTask(value = TASK_NAME, scheduler = "${demo.invoice.scheduler:}")
     public void calculate(final CustomerInvoice invoice) {
         final var customer = invoice.customerId();
         final var balance = database.sql("select sum(amount - paid) from demo_invoice where customer_id = ?").param(customer).query(BigDecimal.class).single();
@@ -97,7 +108,7 @@ public class CustomerStatements implements ApplicationRunner {
     }
 
     /**
-     * Returns the keys created by this application instance.
+     * Returns the keys loaded or created at startup.
      *
      * @return an immutable map from customer IDs to recurring task keys
      */

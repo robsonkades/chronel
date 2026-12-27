@@ -30,7 +30,7 @@ class CustomerController {
     }
 
     /**
-     * Lists the keys created at startup for use with the pause and resume endpoints.
+     * Lists the keys loaded or created at startup for use with the pause and resume endpoints.
      *
      * @return task keys indexed by customer ID
      */

@@ -9,7 +9,7 @@
 
     <artifactId>chronel-demo</artifactId>
     <name>Chronel Demo</name>
-    <description>Runnable examples of Chronel scheduling with Spring Boot and H2.</description>
+    <description>Runnable examples of Chronel scheduling with Spring Boot, H2 and SQL Server.</description>
 
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
@@ -38,6 +38,11 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>

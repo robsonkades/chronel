@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import io.github.robsonkades.chronel.demo.examples.enqueue.InvoiceDelivery;
+import io.github.robsonkades.chronel.demo.examples.recurring.CustomerStatements;
 import io.github.robsonkades.chronel.scheduler.TaskKey;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +53,24 @@ class DemoExamplesTest {
     @BeforeEach
     void connect(@LocalServerPort final int port) {
         api = RestClient.create("http://127.0.0.1:" + port);
+    }
+
+    @DisplayName("Repeating startup reuses the sample delivery and customer schedules")
+    @Test
+    void reuseStoredExamples(
+            @Autowired final InvoiceDelivery invoices,
+            @Autowired final CustomerStatements customers,
+            @Autowired final ApplicationArguments arguments
+    ) {
+        final var keys = customers.schedules();
+        invoices.run(arguments);
+        customers.run(arguments);
+
+        assertThat(customers.schedules()).hasSize(3).isEqualTo(keys);
+        assertThat(jdbc.queryForObject("select count(*) from chronel_task where task_name = 'customer-invoice'", Integer.class))
+                .isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from demo_delivery where access_key = 'demo-now'", Integer.class))
+                .isOne();
     }
 
     @DisplayName("Returns a task key that locates the delivered invoice in the local mailbox")
